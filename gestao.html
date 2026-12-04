@@ -1,0 +1,1873 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bendito Sabor - Gestão</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .editavel-ativo {
+      outline: 2px dashed var(--amarelo);
+      background: #fffbeb;
+      padding: 8px 10px;
+      border-radius: 6px;
+    }
+    @media print {
+      .editavel-ativo {
+        outline: none !important;
+        background: transparent !important;
+        padding: 0 !important;
+      }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script src="config.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="logo.png" alt="Bendito Sabor" class="logo-img" onerror="this.style.display='none'">
+      <div>
+        <h1>Bendito Sabor</h1>
+        <small>Gestão Financeira, Caixa e Cadastros</small>
+      </div>
+    </div>
+    <nav>
+      <a href="index.html">Início</a>
+      <a href="atendimento.html">Atendimento</a>
+      <a href="cozinha.html">Cozinha</a>
+      <button id="btnBackup" class="hidden" onclick="gerarBackupExcel()">Backup Excel</button>
+      <button id="btnSair" class="hidden" onclick="fazerLogout()">Sair</button>
+    </nav>
+  </header>
+
+  <!-- TELA DE LOGIN -->
+  <main id="telaLogin" class="container">
+    <div class="card login-box">
+      <h2>Acesso Restrito - Gestão</h2>
+      <div class="field" style="margin-bottom:10px;">
+        <label for="loginUser">Usuário</label>
+        <input type="text" id="loginUser" placeholder="Digite o usuário">
+      </div>
+      <div class="field" style="margin-bottom:14px;">
+        <label for="loginPass">Senha</label>
+        <input type="password" id="loginPass" placeholder="Digite a senha" onkeydown="if(event.key==='Enter') fazerLogin()">
+      </div>
+      <button class="btn" style="width:100%;" onclick="fazerLogin()">Entrar</button>
+      <p id="erroLogin" style="color:var(--vermelho); font-size:0.85rem; margin-top:10px;"></p>
+    </div>
+  </main>
+
+  <!-- CONTEUDO DA GESTAO -->
+  <main id="telaGestao" class="container hidden">
+    <div class="tabs no-print">
+      <button class="tab-btn ativo" onclick="abrirAba('abaCaixa', this)">Caixa (Recebimentos)</button>
+      <button class="tab-btn" onclick="abrirAba('abaDiario', this)">Fechamento Diário</button>
+      <button class="tab-btn" onclick="abrirAba('abaRelatorios', this)">Relatórios</button>
+      <button class="tab-btn" onclick="abrirAba('abaDespesas', this)">Despesas</button>
+      <button class="tab-btn" onclick="abrirAba('abaCadastros', this)">Cadastros</button>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- ABA 1: CAIXA (RECEBIMENTO DOS PEDIDOS FECHADOS)              -->
+    <!-- ============================================================ -->
+    <section id="abaCaixa">
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+          <h2 style="margin:0;">Pedidos Fechados - Aguardando Pagamento</h2>
+          <button class="btn btn-claro btn-sm" onclick="carregarCaixa()">Atualizar Caixa</button>
+        </div>
+        <div id="gridCaixaFechados" class="grid-mesas"></div>
+      </div>
+
+      <div class="card">
+        <h2>Mesas Ainda em Atendimento (Abertas)</h2>
+        <p style="font-size:0.84rem; color:var(--muted); margin-bottom:12px;">
+          Você também pode acompanhar ou receber diretamente uma comanda aberta, se necessário.
+        </p>
+        <div id="gridCaixaAbertos" class="grid-mesas"></div>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <!-- ABA 2: FECHAMENTO DIARIO DO CAIXA                            -->
+    <!-- ============================================================ -->
+    <section id="abaDiario" class="hidden">
+      <div class="card">
+        <div class="form-row no-print" style="justify-content:space-between;">
+          <div class="field" style="max-width:220px;">
+            <label for="filtroDia">Data do fechamento</label>
+            <input type="date" id="filtroDia" onchange="carregarFechamentoDiario()">
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button class="btn" onclick="carregarFechamentoDiario()">Atualizar</button>
+            <button class="btn btn-claro" onclick="window.print()">Imprimir Fechamento</button>
+          </div>
+        </div>
+
+        <h2>Fechamento Diário do Caixa - Bendito Sabor</h2>
+        <div class="grid-cards">
+          <div class="kpi verde"><span>Entrou no Caixa (Real)</span><strong id="diaEntrou">R$ 0,00</strong></div>
+          <div class="kpi laranja"><span>Doações no Dia</span><strong id="diaDoacao">R$ 0,00</strong></div>
+          <div class="kpi vermelho"><span>Despesas do Dia</span><strong id="diaDespesas">R$ 0,00</strong></div>
+          <div class="kpi"><span>Saldo Líquido do Dia</span><strong id="diaLiquido">R$ 0,00</strong></div>
+        </div>
+
+        <p id="diaInfoComandas" style="color:var(--muted); margin-bottom:14px; font-size:0.9rem;"></p>
+
+        <h2>Detalhe por Forma de Pagamento (Dia)</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Forma de Pagamento</th><th>Qtd. Lançamentos</th><th>Total</th></tr>
+            </thead>
+            <tbody id="tabelaPagamentosDia"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <!-- ABA 3: RELATORIOS (MENSAL OFICIAL, PERIODO E COMPARATIVO)    -->
+    <!-- ============================================================ -->
+    <section id="abaRelatorios" class="hidden">
+      <div class="subtabs no-print">
+        <button class="subtab-btn ativo" onclick="abrirSubRelatorio('relMensalBox', this)">Relatório Mensal (Formato Oficial)</button>
+        <button class="subtab-btn" onclick="abrirSubRelatorio('relPeriodoBox', this)">Relatório por Período</button>
+        <button class="subtab-btn" onclick="abrirSubRelatorio('relComparativoBox', this)">Comparativo Mês A vs Mês B</button>
+      </div>
+
+      <!-- SUB-ABA A: RELATORIO MENSAL OFICIAL (FORMATO PDF ANEXADO) -->
+      <div id="relMensalBox">
+        <div class="card no-print">
+          <div class="form-row" style="justify-content:space-between; margin-bottom:0;">
+            <div class="field" style="max-width:220px;">
+              <label for="filtroMes">Mês de referência</label>
+              <input type="month" id="filtroMes" onchange="carregarRelatorioMensal()">
+            </div>
+            <div class="field" style="max-width:260px;">
+              <label for="inputSaldoInicial">Saldo inicial da conta (R$)</label>
+              <div style="display:flex; gap:6px;">
+                <input type="number" id="inputSaldoInicial" step="0.01" style="flex:1;">
+                <button class="btn btn-verde btn-sm" onclick="salvarSaldoInicial()">Salvar</button>
+              </div>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button id="btnEditarRelatorio" class="btn btn-claro" onclick="alternarEdicaoRelatorio()">Editar Textos</button>
+              <button id="btnRestaurarRelatorio" class="btn btn-claro hidden" onclick="restaurarAnaliseRelatorio()">Restaurar Análise</button>
+              <button class="btn btn-laranja" onclick="window.print()">Imprimir / Salvar PDF</button>
+              <button class="btn btn-verde" onclick="gerarBackupExcel()">Backup Completo Excel</button>
+            </div>
+          </div>
+          <div id="avisoEdicaoRelatorio" class="alerta-aviso hidden" style="margin-top:12px; margin-bottom:0;">
+            Modo de edição ativado: toque em qualquer parágrafo das seções 1, 2, 4, 5 ou 6 para ajustar o texto antes de imprimir ou salvar em PDF.
+          </div>
+        </div>
+
+        <!-- DOCUMENTO NO FORMATO DO RELATORIO FINANCEIRO ANEXADO -->
+        <div class="relatorio-oficial" id="documentoOficial">
+          <div class="rel-cabecalho">
+            <div>
+              <h2>RELATÓRIO FINANCEIRO - BENDITO SABOR</h2>
+              <p id="relPeriodoSub">Período: --/---- | Fonte: Controle semanal de fluxo de caixa</p>
+            </div>
+            <img src="logo.png" alt="Bendito Sabor" class="logo-img" onerror="this.style.display='none'">
+          </div>
+
+          <div class="rel-kpis">
+            <div class="rel-kpi-box">
+              <span>FATURAMENTO</span>
+              <strong id="relFat">R$ 0,00</strong>
+            </div>
+            <div class="rel-kpi-box">
+              <span>DESPESAS</span>
+              <strong id="relDesp">R$ 0,00</strong>
+            </div>
+            <div class="rel-kpi-box">
+              <span>RESULTADO DO MÊS</span>
+              <strong id="relRes">R$ 0,00</strong>
+            </div>
+            <div class="rel-kpi-box">
+              <span>MARGEM SOBRE RECEITA</span>
+              <strong id="relMargem">0,00%</strong>
+            </div>
+          </div>
+
+          <div class="rel-secao">
+            <h3>1. Objetivo e visão geral</h3>
+            <p id="relTextoObjetivo"></p>
+          </div>
+
+          <div class="rel-secao">
+            <h3>2. Desempenho por semana</h3>
+            <div class="table-wrap">
+              <table class="rel-tabela">
+                <thead>
+                  <tr>
+                    <th>Período</th>
+                    <th>Entradas</th>
+                    <th>Saídas</th>
+                    <th>Resultado</th>
+                  </tr>
+                </thead>
+                <tbody id="relTabelaSemanas"></tbody>
+              </table>
+            </div>
+            <p id="relLeituraSemanal"></p>
+          </div>
+
+          <div class="rel-secao">
+            <h3>3. Indicadores e interpretação</h3>
+            <ul id="relIndicadores"></ul>
+          </div>
+
+          <div class="rel-secao">
+            <h3>4. Pontos de atenção</h3>
+            <ul id="relPontosAtencao"></ul>
+          </div>
+
+          <div class="rel-secao">
+            <h3>5. Parecer gerencial</h3>
+            <p id="relParecer"></p>
+          </div>
+
+          <div class="rel-secao">
+            <h3>6. Observações sobre os dados</h3>
+            <p id="relObservacoes"></p>
+          </div>
+
+          <div class="rel-rodape">RELATÓRIO FINANCEIRO - BENDITO SABOR</div>
+        </div>
+
+        <!-- DETALHAMENTOS COMPLEMENTARES DO MES -->
+        <div class="card no-print">
+          <h2>Recebido por Forma de Pagamento (Mês)</h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Forma</th><th>Total</th></tr></thead>
+              <tbody id="tabelaFormasMes"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card no-print">
+          <h2>Despesas por Categoria (Mês)</h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Categoria</th><th>Total</th><th>Percentual</th></tr></thead>
+              <tbody id="tabelaDespesasCat"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card no-print">
+          <h2>Itens Mais Vendidos (Mês)</h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Item</th><th>Unidade</th><th>Qtd. Vendida</th><th>Total Faturado</th></tr></thead>
+              <tbody id="tabelaMaisVendidos"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUB-ABA B: RELATORIO POR PERIODO COMPLETO -->
+      <div id="relPeriodoBox" class="hidden">
+        <div class="card">
+          <h2>Relatório por Período Completo</h2>
+          <div class="form-row">
+            <div class="field">
+              <label for="perDataIni">Data inicial</label>
+              <input type="date" id="perDataIni">
+            </div>
+            <div class="field">
+              <label for="perDataFim">Data final</label>
+              <input type="date" id="perDataFim">
+            </div>
+            <button class="btn" onclick="carregarRelatorioPeriodo()">Gerar Relatório</button>
+            <button class="btn btn-claro no-print" onclick="window.print()">Imprimir</button>
+          </div>
+
+          <div class="grid-cards">
+            <div class="kpi verde"><span>Entradas no Período</span><strong id="perEntrou">R$ 0,00</strong></div>
+            <div class="kpi vermelho"><span>Despesas no Período</span><strong id="perSaiu">R$ 0,00</strong></div>
+            <div class="kpi laranja"><span>Resultado do Período</span><strong id="perRes">R$ 0,00</strong></div>
+            <div class="kpi"><span>Margem sobre Receita</span><strong id="perMargem">0,00%</strong></div>
+          </div>
+          <p id="perInfoExtra" style="font-size:0.88rem; color:var(--muted); margin-bottom:14px;"></p>
+
+          <h3>Evolução Mês a Mês no Período</h3>
+          <div class="table-wrap" style="margin-bottom:16px;">
+            <table>
+              <thead><tr><th>Mês</th><th>Entradas</th><th>Despesas</th><th>Resultado</th><th>Margem</th></tr></thead>
+              <tbody id="perTabelaMeses"></tbody>
+            </table>
+          </div>
+
+          <h3>Formas de Pagamento no Período</h3>
+          <div class="table-wrap" style="margin-bottom:16px;">
+            <table>
+              <thead><tr><th>Forma</th><th>Total</th></tr></thead>
+              <tbody id="perTabelaFormas"></tbody>
+            </table>
+          </div>
+
+          <h3>Despesas por Categoria no Período</h3>
+          <div class="table-wrap" style="margin-bottom:16px;">
+            <table>
+              <thead><tr><th>Categoria</th><th>Total</th><th>Percentual</th></tr></thead>
+              <tbody id="perTabelaCats"></tbody>
+            </table>
+          </div>
+
+          <h3>Mais Vendidos no Período</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Item</th><th>Unidade</th><th>Qtd.</th><th>Total Faturado</th></tr></thead>
+              <tbody id="perTabelaItens"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUB-ABA C: COMPARATIVO MES A VS MES B -->
+      <div id="relComparativoBox" class="hidden">
+        <div class="card">
+          <h2>Comparativo Mês A vs Mês B</h2>
+          <div class="form-row">
+            <div class="field">
+              <label for="compMesA">Mês A (Base)</label>
+              <input type="month" id="compMesA">
+            </div>
+            <div class="field">
+              <label for="compMesB">Mês B (Comparado)</label>
+              <input type="month" id="compMesB">
+            </div>
+            <button class="btn" onclick="carregarComparativo()">Comparar Meses</button>
+            <button class="btn btn-claro no-print" onclick="window.print()">Imprimir</button>
+          </div>
+
+          <h3>Resumo Financeiro Comparativo</h3>
+          <div class="table-wrap" style="margin-bottom:18px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Indicador</th>
+                  <th id="thMesA">Mês A</th>
+                  <th id="thMesB">Mês B</th>
+                  <th>Diferença (B - A)</th>
+                  <th>Variação (%)</th>
+                </tr>
+              </thead>
+              <tbody id="tabelaCompResumo"></tbody>
+            </table>
+          </div>
+
+          <h3>Comparativo por Forma de Pagamento</h3>
+          <div class="table-wrap" style="margin-bottom:18px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Forma de Pagamento</th>
+                  <th id="thFormasA">Mês A</th>
+                  <th id="thFormasB">Mês B</th>
+                  <th>Diferença</th>
+                </tr>
+              </thead>
+              <tbody id="tabelaCompFormas"></tbody>
+            </table>
+          </div>
+
+          <h3>Comparativo de Despesas por Categoria</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Categoria</th>
+                  <th id="thCatA">Mês A</th>
+                  <th id="thCatB">Mês B</th>
+                  <th>Diferença</th>
+                </tr>
+              </thead>
+              <tbody id="tabelaCompCats"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <!-- ABA 4: DESPESAS                                              -->
+    <!-- ============================================================ -->
+    <section id="abaDespesas" class="hidden">
+      <div class="card">
+        <h2>Lançar Nova Despesa</h2>
+        <div class="form-row">
+          <div class="field">
+            <label for="despData">Data</label>
+            <input type="date" id="despData">
+          </div>
+          <div class="field">
+            <label for="despDescricao">Descrição</label>
+            <input type="text" id="despDescricao" placeholder="Ex: Compra de carnes e verduras">
+          </div>
+          <div class="field">
+            <label for="despCategoria">Categoria da Conta</label>
+            <select id="despCategoria"></select>
+          </div>
+          <div class="field">
+            <label for="despValor">Valor (R$)</label>
+            <input type="number" id="despValor" step="0.01" min="0.01">
+          </div>
+          <button class="btn btn-vermelho" onclick="lancarDespesa()">Lançar</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Lista de Despesas</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Data</th><th>Descrição</th><th>Categoria</th><th>Valor</th><th></th></tr></thead>
+            <tbody id="tabelaListaDespesas"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <!-- ABA 5: CADASTROS (CARDAPIO, CATEGORIAS DE DESPESA E MESAS)   -->
+    <!-- ============================================================ -->
+    <section id="abaCadastros" class="hidden">
+      <!-- Cardapio -->
+      <div class="card" id="cardCadastroCardapio">
+        <h2>Cadastro de Cardápio (Comidas e Bebidas)</h2>
+        <p style="font-size:0.84rem; color:var(--muted); margin-bottom:10px;">
+          Você pode editar nome, categoria, unidade ou preço a qualquer momento. Para manter o histórico de vendas íntegro, os itens só podem ser desativados ou reativados.
+        </p>
+        <div id="avisoEdicaoItem" class="alerta-aviso hidden"></div>
+        <div class="form-row">
+          <div class="field">
+            <label for="cadItemNome">Nome do prato ou bebida</label>
+            <input type="text" id="cadItemNome" placeholder="Ex: Baião de Dois">
+          </div>
+          <div class="field">
+            <label for="cadItemCat">Categoria</label>
+            <input type="text" id="cadItemCat" placeholder="Ex: Refeições, Bebidas, Porções">
+          </div>
+          <div class="field">
+            <label for="cadItemUnidade">Unidade</label>
+            <select id="cadItemUnidade"></select>
+          </div>
+          <div class="field">
+            <label for="cadItemPreco">Preço (R$)</label>
+            <input type="number" id="cadItemPreco" step="0.01" min="0">
+          </div>
+          <button id="btnSalvarItem" class="btn btn-verde" onclick="salvarNovoItem()">Adicionar Item</button>
+          <button id="btnCancelarEdicaoItem" class="btn btn-claro hidden" onclick="cancelarEdicaoItem()">Cancelar</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Item</th><th>Categoria</th><th>Unidade</th><th>Preço</th><th>Status</th><th>Ação</th></tr></thead>
+            <tbody id="tabelaCardapioGestao"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Categorias de Contas / Despesas -->
+      <div class="card">
+        <h2>Cadastro de Categorias de Contas (Despesas)</h2>
+        <p style="font-size:0.84rem; color:var(--muted); margin-bottom:10px;">
+          As categorias ativas aparecem na aba de lançamento de despesas.
+        </p>
+        <div class="form-row">
+          <div class="field">
+            <label for="cadCatDespNome">Nome da categoria</label>
+            <input type="text" id="cadCatDespNome" placeholder="Ex: Gás de Cozinha, Energia, Fornecedores">
+          </div>
+          <button class="btn btn-verde" onclick="salvarNovaCategoriaDesp()">Adicionar Categoria</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Categoria</th><th>Status</th><th>Ação</th></tr></thead>
+            <tbody id="tabelaCatDespGestao"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Mesas -->
+      <div class="card">
+        <h2>Cadastro de Mesas</h2>
+        <p style="font-size:0.84rem; color:var(--muted); margin-bottom:10px;">
+          As mesas ativas aparecem automaticamente na tela de Atendimento. Para manter o histórico, use Desativar ou Reativar.
+        </p>
+        <div class="form-row">
+          <div class="field">
+            <label for="cadMesaNome">Nome da mesa</label>
+            <input type="text" id="cadMesaNome" placeholder="Ex: Mesa 05">
+          </div>
+          <button class="btn btn-verde" onclick="salvarNovaMesa()">Adicionar Mesa</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Mesa</th><th>Status</th><th>Ação</th></tr></thead>
+            <tbody id="tabelaMesasGestao"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL DE PAGAMENTO NO CAIXA -->
+  <div id="modalCaixa" class="modal-bg">
+    <div class="modal">
+      <div class="modal-header">
+        <div>
+          <h2 id="caixaTitulo" style="margin:0;">Recebimento de Comanda</h2>
+          <small id="caixaSubtitulo" style="color:var(--muted);"></small>
+        </div>
+        <button class="btn btn-claro btn-sm" onclick="fecharModalCaixa()">Fechar</button>
+      </div>
+
+      <div class="card">
+        <h2>Itens Consumidos</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Item</th><th>Status</th><th>Valor</th></tr></thead>
+            <tbody id="caixaTabelaItens"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Receber Pagamento</h2>
+        <div class="grid-cards" style="margin-bottom:12px;">
+          <div class="kpi"><span>Total da Conta</span><strong id="pagTotal">R$ 0,00</strong></div>
+          <div class="kpi verde"><span>Já Pago</span><strong id="pagPago">R$ 0,00</strong></div>
+          <div class="kpi laranja"><span>Falta Pagar</span><strong id="pagFalta">R$ 0,00</strong></div>
+        </div>
+
+        <div class="form-row">
+          <div class="field">
+            <label for="formaPagamento">Forma de pagamento</label>
+            <select id="formaPagamento" onchange="calcularPreviewTroco()"></select>
+          </div>
+          <div class="field">
+            <label for="valorPagamento">Valor (R$)</label>
+            <input type="number" id="valorPagamento" step="0.01" min="0.01" oninput="calcularPreviewTroco()">
+          </div>
+          <button class="btn btn-verde" onclick="registrarPagamentoCaixa()">Lançar Pagamento</button>
+        </div>
+
+        <div id="boxTroco" class="alerta-troco hidden"></div>
+        <div id="listaPagamentos" style="margin-top:10px; font-size:0.88rem; color:var(--muted);"></div>
+
+        <div style="margin-top:14px; display:flex; gap:8px; flex-wrap:wrap;">
+          <button id="btnReabrirDoCaixa" class="btn btn-laranja btn-sm" onclick="reabrirPeloCaixa()">Devolver para Atendimento</button>
+          <button id="btnZerarVaziaCaixa" class="btn btn-claro btn-sm hidden" onclick="encerrarVaziaCaixa()">Liberar Mesa (Total R$ 0,00)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let comandasCaixa = [];
+    let caixaComandaAtualId = null;
+    let totalAtualComanda = 0;
+    let totalPagoAtual = 0;
+    let cardapioListaGestao = [];
+    let itemEditandoId = null;
+
+    // ============================================================
+    // LOGIN E NAVEGACAO
+    // ============================================================
+    function checarSessao() {
+      if (sessionStorage.getItem("gestao_logado") === "sim") {
+        document.getElementById("telaLogin").classList.add("hidden");
+        document.getElementById("telaGestao").classList.remove("hidden");
+        document.getElementById("btnSair").classList.remove("hidden");
+        document.getElementById("btnBackup").classList.remove("hidden");
+        iniciarGestao();
+      }
+    }
+
+    function fazerLogin() {
+      const user = document.getElementById("loginUser").value.trim();
+      const pass = document.getElementById("loginPass").value;
+      if (user === GESTAO_USUARIO && pass === GESTAO_SENHA) {
+        sessionStorage.setItem("gestao_logado", "sim");
+        document.getElementById("erroLogin").textContent = "";
+        checarSessao();
+      } else {
+        document.getElementById("erroLogin").textContent = "Usuário ou senha incorretos.";
+      }
+    }
+
+    function fazerLogout() {
+      sessionStorage.removeItem("gestao_logado");
+      location.reload();
+    }
+
+    function abrirAba(idAba, btn) {
+      ["abaCaixa", "abaDiario", "abaRelatorios", "abaDespesas", "abaCadastros"].forEach(id => {
+        document.getElementById(id).classList.add("hidden");
+      });
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("ativo"));
+      document.getElementById(idAba).classList.remove("hidden");
+      if (btn) btn.classList.add("ativo");
+
+      if (idAba === "abaCaixa") carregarCaixa();
+      if (idAba === "abaDiario") carregarFechamentoDiario();
+      if (idAba === "abaRelatorios") carregarRelatorioMensal();
+      if (idAba === "abaDespesas") carregarDespesas();
+      if (idAba === "abaCadastros") carregarCadastros();
+    }
+
+    function abrirSubRelatorio(idBox, btn) {
+      ["relMensalBox", "relPeriodoBox", "relComparativoBox"].forEach(id => {
+        document.getElementById(id).classList.add("hidden");
+      });
+      document.querySelectorAll(".subtab-btn").forEach(b => b.classList.remove("ativo"));
+      document.getElementById(idBox).classList.remove("hidden");
+      if (btn) btn.classList.add("ativo");
+
+      if (idBox === "relMensalBox") carregarRelatorioMensal();
+      if (idBox === "relPeriodoBox") carregarRelatorioPeriodo();
+      if (idBox === "relComparativoBox") carregarComparativo();
+    }
+
+    function iniciarGestao() {
+      if (!verificarConexao()) return;
+      const hoje = hojeISO();
+      const mesAtual = hoje.slice(0, 7);
+      const d = new Date();
+      const mesAntDate = new Date(d.getFullYear(), d.getMonth() - 1, 1);
+      const mesAnterior = `${mesAntDate.getFullYear()}-${String(mesAntDate.getMonth() + 1).padStart(2, "0")}`;
+
+      document.getElementById("filtroDia").value = hoje;
+      document.getElementById("despData").value = hoje;
+      document.getElementById("filtroMes").value = mesAtual;
+      document.getElementById("perDataIni").value = `${mesAtual}-01`;
+      document.getElementById("perDataFim").value = hoje;
+      document.getElementById("compMesA").value = mesAnterior;
+      document.getElementById("compMesB").value = mesAtual;
+
+      document.getElementById("formaPagamento").innerHTML =
+        FORMAS_PAGAMENTO.map(f => `<option value="${f}">${f}</option>`).join("");
+
+      document.getElementById("cadItemUnidade").innerHTML =
+        UNIDADES_CARDAPIO.map(u => `<option value="${u}">${u}</option>`).join("");
+
+      carregarCaixa();
+      setInterval(() => {
+        if (!document.getElementById("abaCaixa").classList.contains("hidden")) {
+          carregarCaixa();
+        }
+      }, 10000);
+    }
+
+    function calcularTotalComanda(comanda) {
+      return (comanda.comanda_itens || [])
+        .filter(i => i.status_cozinha !== "cancelado")
+        .reduce((acc, i) => acc + Number(i.preco_unitario) * Number(i.quantidade), 0);
+    }
+
+    // ============================================================
+    // 1. CAIXA (RECEBIMENTO DOS PEDIDOS FECHADOS)
+    // ============================================================
+    async function carregarCaixa() {
+      const { data } = await db
+        .from("comandas")
+        .select("*, comanda_itens(*), pagamentos(*)")
+        .in("status", ["fechada", "aberta"])
+        .order("aberta_em");
+
+      comandasCaixa = data || [];
+      const fechadas = comandasCaixa.filter(c => c.status === "fechada");
+      const abertas = comandasCaixa.filter(c => c.status === "aberta");
+
+      const gridF = document.getElementById("gridCaixaFechados");
+      gridF.innerHTML = fechadas.length === 0
+        ? `<p style="color:var(--muted);">Nenhum pedido fechado aguardando pagamento no momento.</p>`
+        : fechadas.map(c => {
+            const total = calcularTotalComanda(c);
+            const pago = (c.pagamentos || []).reduce((a, p) => a + Number(p.valor_aplicado), 0);
+            const falta = Math.max(0, total - pago);
+            return `
+              <button class="mesa-btn fechada" onclick="abrirModalCaixa(${c.id})">
+                <span class="nome">${c.identificacao || "Comanda #" + c.id}</span>
+                <span class="status">Pronto p/ Receber</span>
+                <span class="total">Falta: ${formatarMoeda(falta)}</span>
+              </button>
+            `;
+          }).join("");
+
+      const gridA = document.getElementById("gridCaixaAbertos");
+      gridA.innerHTML = abertas.length === 0
+        ? `<p style="color:var(--muted);">Nenhuma mesa em atendimento no momento.</p>`
+        : abertas.map(c => {
+            const total = calcularTotalComanda(c);
+            return `
+              <button class="mesa-btn aberta" onclick="abrirModalCaixa(${c.id})">
+                <span class="nome">${c.identificacao || "Comanda #" + c.id}</span>
+                <span class="status">Em atendimento (${formatarHora(c.aberta_em)})</span>
+                <span class="total">${formatarMoeda(total)}</span>
+              </button>
+            `;
+          }).join("");
+
+      if (caixaComandaAtualId) {
+        const atual = comandasCaixa.find(c => c.id === caixaComandaAtualId);
+        if (atual) renderizarModalCaixa(atual);
+        else fecharModalCaixa();
+      }
+    }
+
+    function abrirModalCaixa(id) {
+      caixaComandaAtualId = id;
+      const comanda = comandasCaixa.find(c => c.id === id);
+      if (!comanda) return;
+      renderizarModalCaixa(comanda);
+      document.getElementById("modalCaixa").classList.add("aberto");
+    }
+
+    function fecharModalCaixa() {
+      caixaComandaAtualId = null;
+      document.getElementById("modalCaixa").classList.remove("aberto");
+    }
+
+    function renderizarModalCaixa(comanda) {
+      document.getElementById("caixaTitulo").textContent = comanda.identificacao || `Comanda #${comanda.id}`;
+      document.getElementById("caixaSubtitulo").textContent =
+        (comanda.status === "fechada" ? "Pedido fechado pelo atendimento" : "Comanda ainda aberta") +
+        ` - Aberta às ${formatarHora(comanda.aberta_em)}`;
+
+      const itens = (comanda.comanda_itens || []).sort((a, b) => a.id - b.id);
+      document.getElementById("caixaTabelaItens").innerHTML = itens.length === 0
+        ? `<tr><td colspan="3" style="color:var(--muted);">Nenhum item lançado.</td></tr>`
+        : itens.map(i => {
+            const cancelado = i.status_cozinha === "cancelado";
+            return `
+              <tr class="${cancelado ? "riscado" : ""}">
+                <td><strong>${i.nome_item}</strong> <small style="color:var(--muted);">(${i.unidade || "Unid"})</small></td>
+                <td>${cancelado ? "Cancelado" : (i.status_cozinha === "entregue" ? "Entregue" : (i.status_cozinha === "pendente" ? "Na cozinha" : "Direto"))}</td>
+                <td>${formatarMoeda(Number(i.preco_unitario) * Number(i.quantidade))}</td>
+              </tr>
+            `;
+          }).join("");
+
+      totalAtualComanda = calcularTotalComanda(comanda);
+      totalPagoAtual = (comanda.pagamentos || []).reduce((acc, p) => acc + Number(p.valor_aplicado), 0);
+      const falta = Math.max(0, Number((totalAtualComanda - totalPagoAtual).toFixed(2)));
+
+      document.getElementById("pagTotal").textContent = formatarMoeda(totalAtualComanda);
+      document.getElementById("pagPago").textContent = formatarMoeda(totalPagoAtual);
+      document.getElementById("pagFalta").textContent = formatarMoeda(falta);
+      document.getElementById("valorPagamento").value = falta > 0 ? falta.toFixed(2) : "";
+
+      document.getElementById("btnZerarVaziaCaixa").classList.toggle("hidden", totalAtualComanda > 0);
+      document.getElementById("btnReabrirDoCaixa").classList.toggle("hidden", comanda.status !== "fechada");
+
+      const listaPag = document.getElementById("listaPagamentos");
+      if ((comanda.pagamentos || []).length > 0) {
+        listaPag.innerHTML = "<strong>Pagamentos lançados:</strong> " + comanda.pagamentos.map(p =>
+          `${p.forma_pagamento}: ${formatarMoeda(p.valor_aplicado)}` +
+          (Number(p.troco) > 0 ? ` (Troco: ${formatarMoeda(p.troco)})` : "")
+        ).join(" | ");
+      } else {
+        listaPag.innerHTML = "";
+      }
+
+      calcularPreviewTroco();
+    }
+
+    function calcularPreviewTroco() {
+      const forma = document.getElementById("formaPagamento").value;
+      const valorDigitado = Number(document.getElementById("valorPagamento").value || 0);
+      const falta = Math.max(0, Number((totalAtualComanda - totalPagoAtual).toFixed(2)));
+      const box = document.getElementById("boxTroco");
+
+      if (forma === "Dinheiro" && valorDigitado > falta && falta > 0) {
+        box.textContent = `Troco a devolver: ${formatarMoeda(valorDigitado - falta)}`;
+        box.classList.remove("hidden");
+      } else {
+        box.classList.add("hidden");
+      }
+    }
+
+    async function registrarPagamentoCaixa() {
+      if (!caixaComandaAtualId) return;
+      const falta = Math.max(0, Number((totalAtualComanda - totalPagoAtual).toFixed(2)));
+      if (falta <= 0) return alert("Não há valor pendente nesta comanda.");
+
+      const forma = document.getElementById("formaPagamento").value;
+      const valorRecebido = Number(document.getElementById("valorPagamento").value || 0);
+      if (valorRecebido <= 0) return alert("Informe um valor válido.");
+
+      let valorAplicado = valorRecebido;
+      let troco = 0;
+
+      if (valorRecebido > falta) {
+        if (forma === "Dinheiro") {
+          valorAplicado = falta;
+          troco = Number((valorRecebido - falta).toFixed(2));
+        } else {
+          return alert(`Para ${forma}, o valor não pode ultrapassar o saldo restante (${formatarMoeda(falta)}).`);
+        }
+      }
+
+      const { error } = await db.from("pagamentos").insert({
+        comanda_id: caixaComandaAtualId,
+        forma_pagamento: forma,
+        valor_aplicado: valorAplicado,
+        valor_recebido: valorRecebido,
+        troco: troco
+      });
+
+      if (error) return alert("Erro ao registrar pagamento: " + error.message);
+
+      const novoPago = Number((totalPagoAtual + valorAplicado).toFixed(2));
+      if (novoPago >= Number(totalAtualComanda.toFixed(2))) {
+        await db.from("comandas")
+          .update({ status: "paga", fechada_em: new Date().toISOString() })
+          .eq("id", caixaComandaAtualId);
+
+        if (troco > 0) {
+          alert(`Pagamento concluído! Mesa liberada no Atendimento. Troco: ${formatarMoeda(troco)}`);
+        } else {
+          alert("Pagamento concluído! Mesa liberada e zerada no Atendimento.");
+        }
+        fecharModalCaixa();
+      }
+
+      await carregarCaixa();
+    }
+
+    async function reabrirPeloCaixa() {
+      if (!caixaComandaAtualId) return;
+      await db.from("comandas").update({ status: "aberta" }).eq("id", caixaComandaAtualId);
+      alert("Pedido devolvido para o Atendimento.");
+      fecharModalCaixa();
+      carregarCaixa();
+    }
+
+    async function encerrarVaziaCaixa() {
+      if (!caixaComandaAtualId) return;
+      await db.from("comandas").update({ status: "paga", fechada_em: new Date().toISOString() }).eq("id", caixaComandaAtualId);
+      fecharModalCaixa();
+      carregarCaixa();
+    }
+
+    // ============================================================
+    // 2. FECHAMENTO DIARIO DO CAIXA
+    // ============================================================
+    async function carregarFechamentoDiario() {
+      const dataStr = document.getElementById("filtroDia").value || hojeISO();
+      const { inicio, fim } = intervaloDiaISO(dataStr);
+
+      const [resPag, resDesp, resComandas] = await Promise.all([
+        db.from("pagamentos").select("*").gte("pago_em", inicio).lte("pago_em", fim),
+        db.from("despesas").select("*").eq("data", dataStr),
+        db.from("comandas").select("id").eq("status", "paga").gte("fechada_em", inicio).lte("fechada_em", fim)
+      ]);
+
+      const pagamentos = resPag.data || [];
+      const despesas = resDesp.data || [];
+      const comandasPagas = (resComandas.data || []).length;
+
+      let entrouReal = 0;
+      let totalDoacao = 0;
+      const porForma = {};
+      FORMAS_PAGAMENTO.forEach(f => porForma[f] = { qtd: 0, total: 0 });
+
+      pagamentos.forEach(p => {
+        const val = Number(p.valor_aplicado || 0);
+        if (!porForma[p.forma_pagamento]) porForma[p.forma_pagamento] = { qtd: 0, total: 0 };
+        porForma[p.forma_pagamento].qtd++;
+        porForma[p.forma_pagamento].total += val;
+        if (p.forma_pagamento === "Doação") totalDoacao += val;
+        else entrouReal += val;
+      });
+
+      const totalDesp = despesas.reduce((acc, d) => acc + Number(d.valor || 0), 0);
+      const liquido = entrouReal - totalDesp;
+      const ticketMedio = comandasPagas > 0 ? entrouReal / comandasPagas : 0;
+
+      document.getElementById("diaEntrou").textContent = formatarMoeda(entrouReal);
+      document.getElementById("diaDoacao").textContent = formatarMoeda(totalDoacao);
+      document.getElementById("diaDespesas").textContent = formatarMoeda(totalDesp);
+      document.getElementById("diaLiquido").textContent = formatarMoeda(liquido);
+      document.getElementById("diaInfoComandas").textContent =
+        `Comandas pagas no dia: ${comandasPagas} | Ticket médio: ${formatarMoeda(ticketMedio)}`;
+
+      document.getElementById("tabelaPagamentosDia").innerHTML = Object.entries(porForma).map(([forma, info]) => `
+        <tr>
+          <td>${forma}</td>
+          <td>${info.qtd}</td>
+          <td><strong>${formatarMoeda(info.total)}</strong></td>
+        </tr>
+      `).join("");
+    }
+
+    // ============================================================
+    // 3A. RELATORIO MENSAL OFICIAL (MOTOR DE ANALISE INTELIGENTE)
+    // ============================================================
+    let edicaoRelatorioAtiva = false;
+    const IDS_EDITAVEIS_REL = [
+      "relTextoObjetivo",
+      "relLeituraSemanal",
+      "relPontosAtencao",
+      "relParecer",
+      "relObservacoes"
+    ];
+
+    function alternarEdicaoRelatorio(forcarEstado) {
+      edicaoRelatorioAtiva = typeof forcarEstado === "boolean" ? forcarEstado : !edicaoRelatorioAtiva;
+      IDS_EDITAVEIS_REL.forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.contentEditable = edicaoRelatorioAtiva ? "true" : "false";
+        el.classList.toggle("editavel-ativo", edicaoRelatorioAtiva);
+      });
+      const btn = document.getElementById("btnEditarRelatorio");
+      btn.textContent = edicaoRelatorioAtiva ? "Concluir Edição" : "Editar Textos";
+      btn.classList.toggle("btn-verde", edicaoRelatorioAtiva);
+      btn.classList.toggle("btn-claro", !edicaoRelatorioAtiva);
+      document.getElementById("btnRestaurarRelatorio").classList.toggle("hidden", !edicaoRelatorioAtiva);
+      document.getElementById("avisoEdicaoRelatorio").classList.toggle("hidden", !edicaoRelatorioAtiva);
+    }
+
+    function restaurarAnaliseRelatorio() {
+      alternarEdicaoRelatorio(false);
+      carregarRelatorioMensal();
+    }
+
+    async function carregarRelatorioMensal() {
+      const anoMes = document.getElementById("filtroMes").value || hojeISO().slice(0, 7);
+      const [ano, mes] = anoMes.split("-").map(Number);
+      const ultimoDia = new Date(ano, mes, 0).getDate();
+      const dataIniStr = `${anoMes}-01`;
+      const dataFimStr = `${anoMes}-${String(ultimoDia).padStart(2, "0")}`;
+      const { inicio, fim } = intervaloMesISO(anoMes);
+
+      // Calcula mes anterior para comparacao automatica no parecer gerencial
+      const dtAnt = new Date(ano, mes - 2, 1);
+      const anoMesAnt = `${dtAnt.getFullYear()}-${String(dtAnt.getMonth() + 1).padStart(2, "0")}`;
+      const ultDiaAnt = new Date(dtAnt.getFullYear(), dtAnt.getMonth() + 1, 0).getDate();
+      const dataIniAnt = `${anoMesAnt}-01`;
+      const dataFimAnt = `${anoMesAnt}-${String(ultDiaAnt).padStart(2, "0")}`;
+      const intAnt = intervaloMesISO(anoMesAnt);
+
+      const [
+        resConf,
+        resPagMes,
+        resDespMes,
+        resItensMes,
+        resPagAntes,
+        resDespAntes,
+        resPagMesAnt,
+        resDespMesAnt
+      ] = await Promise.all([
+        db.from("configuracoes").select("*").eq("chave", "saldo_inicial").maybeSingle(),
+        db.from("pagamentos").select("*").gte("pago_em", inicio).lte("pago_em", fim),
+        db.from("despesas").select("*").gte("data", dataIniStr).lte("data", dataFimStr),
+        db.from("comanda_itens").select("*").neq("status_cozinha", "cancelado").gte("criado_em", inicio).lte("criado_em", fim),
+        db.from("pagamentos").select("forma_pagamento, valor_aplicado").lt("pago_em", inicio),
+        db.from("despesas").select("valor").lt("data", dataIniStr),
+        db.from("pagamentos").select("forma_pagamento, valor_aplicado").gte("pago_em", intAnt.inicio).lte("pago_em", intAnt.fim),
+        db.from("despesas").select("valor").gte("data", dataIniAnt).lte("data", dataFimAnt)
+      ]);
+
+      const saldoInicial = Number(resConf.data?.valor || 0);
+      document.getElementById("inputSaldoInicial").value = saldoInicial.toFixed(2);
+
+      const pagMes = resPagMes.data || [];
+      const despMes = resDespMes.data || [];
+      const itensMes = resItensMes.data || [];
+
+      // Separa entradas reais e doacoes
+      let entrouMes = 0;
+      let doacaoMes = 0;
+      const porForma = {};
+      FORMAS_PAGAMENTO.forEach(f => porForma[f] = 0);
+
+      pagMes.forEach(p => {
+        const val = Number(p.valor_aplicado || 0);
+        porForma[p.forma_pagamento] = (porForma[p.forma_pagamento] || 0) + val;
+        if (p.forma_pagamento === "Doação") doacaoMes += val;
+        else entrouMes += val;
+      });
+
+      const saiuMes = despMes.reduce((acc, d) => acc + Number(d.valor || 0), 0);
+      const resultadoMes = entrouMes - saiuMes;
+      const margem = entrouMes > 0 ? (resultadoMes / entrouMes) * 100 : 0;
+      const pctSaidas = entrouMes > 0 ? (saiuMes / entrouMes) * 100 : 0;
+
+      // Dados do mes anterior para comparacao automatica
+      const entrouMesAnt = (resPagMesAnt.data || [])
+        .filter(p => p.forma_pagamento !== "Doação")
+        .reduce((a, p) => a + Number(p.valor_aplicado || 0), 0);
+      const saiuMesAnt = (resDespMesAnt.data || [])
+        .reduce((a, d) => a + Number(d.valor || 0), 0);
+      const resMesAnt = entrouMesAnt - saiuMesAnt;
+
+      // Saldo anterior acumulado ate o mes passado
+      const entAntes = (resPagAntes.data || [])
+        .filter(p => p.forma_pagamento !== "Doação")
+        .reduce((a, p) => a + Number(p.valor_aplicado || 0), 0);
+      const saiAntes = (resDespAntes.data || [])
+        .reduce((a, d) => a + Number(d.valor || 0), 0);
+      const saldoAnterior = saldoInicial + entAntes - saiAntes;
+      const saldoFinal = saldoAnterior + resultadoMes;
+
+      // Agrupamento em 4 faixas semanais do mes
+      const faixas = [
+        { nome: `01 a 07/${String(mes).padStart(2, "0")}`, ini: 1, fim: 7, ent: 0, sai: 0 },
+        { nome: `08 a 15/${String(mes).padStart(2, "0")}`, ini: 8, fim: 15, ent: 0, sai: 0 },
+        { nome: `16 a 23/${String(mes).padStart(2, "0")}`, ini: 16, fim: 23, ent: 0, sai: 0 },
+        { nome: `24 a ${ultimoDia}/${String(mes).padStart(2, "0")}`, ini: 24, fim: ultimoDia, ent: 0, sai: 0 }
+      ];
+
+      pagMes.forEach(p => {
+        if (p.forma_pagamento === "Doação") return;
+        const dia = new Date(p.pago_em).getDate();
+        const fx = faixas.find(f => dia >= f.ini && dia <= f.fim);
+        if (fx) fx.ent += Number(p.valor_aplicado || 0);
+      });
+
+      despMes.forEach(d => {
+        const dia = Number(d.data.split("-")[2]);
+        const fx = faixas.find(f => dia >= f.ini && dia <= f.fim);
+        if (fx) fx.sai += Number(d.valor || 0);
+      });
+
+      faixas.forEach(f => {
+        f.res = f.ent - f.sai;
+        f.margem = f.ent > 0 ? (f.res / f.ent) * 100 : (f.sai > 0 ? -100 : 0);
+      });
+
+      // Categorias de despesa e ranking de produtos
+      const porCat = {};
+      despMes.forEach(d => porCat[d.categoria] = (porCat[d.categoria] || 0) + Number(d.valor || 0));
+      const linhasCat = Object.entries(porCat).sort((a, b) => b[1] - a[1]);
+      const catLider = linhasCat.length > 0
+        ? { nome: linhasCat[0][0], valor: linhasCat[0][1], pct: saiuMes > 0 ? (linhasCat[0][1] / saiuMes) * 100 : 0 }
+        : null;
+
+      const ranking = {};
+      itensMes.forEach(i => {
+        const chave = `${i.nome_item}||${i.unidade || "Unid"}`;
+        if (!ranking[chave]) ranking[chave] = { nome: i.nome_item, unidade: i.unidade || "Unid", qtd: 0, total: 0 };
+        ranking[chave].qtd += Number(i.quantidade || 1);
+        ranking[chave].total += Number(i.preco_unitario || 0) * Number(i.quantidade || 1);
+      });
+      const listaRank = Object.values(ranking).sort((a, b) => b.qtd - a.qtd);
+      const liderFaturamento = [...listaRank].sort((a, b) => b.total - a.total)[0] || null;
+      const liderQtd = listaRank[0] || null;
+
+      const formasReais = Object.entries(porForma)
+        .filter(([f, v]) => f !== "Doação" && v > 0)
+        .sort((a, b) => b[1] - a[1]);
+      const formaLider = formasReais.length > 0
+        ? { nome: formasReais[0][0], valor: formasReais[0][1], pct: entrouMes > 0 ? (formasReais[0][1] / entrouMes) * 100 : 0 }
+        : null;
+
+      // Preenchimento do cabecalho e KPIs
+      document.getElementById("relPeriodoSub").textContent =
+        `Período: ${String(mes).padStart(2, "0")}/${ano} | Fonte: Controle semanal de fluxo de caixa`;
+      document.getElementById("relFat").textContent = formatarMoeda(entrouMes);
+      document.getElementById("relDesp").textContent = formatarMoeda(saiuMes);
+      document.getElementById("relRes").textContent = formatarMoeda(resultadoMes);
+      document.getElementById("relMargem").textContent = formatarPct(margem);
+
+      // Tabela semanal
+      document.getElementById("relTabelaSemanas").innerHTML = faixas.map(f => `
+        <tr>
+          <td>${f.nome}</td>
+          <td>${formatarMoeda(f.ent)}</td>
+          <td>${formatarMoeda(f.sai)}</td>
+          <td class="${f.res > 0 ? "positivo" : (f.res < 0 ? "negativo" : "")}">${formatarMoeda(f.res)}</td>
+        </tr>
+      `).join("") + `
+        <tr class="linha-total">
+          <td>TOTAL</td>
+          <td>${formatarMoeda(entrouMes)}</td>
+          <td>${formatarMoeda(saiuMes)}</td>
+          <td>${formatarMoeda(resultadoMes)}</td>
+        </tr>
+      `;
+
+      const mesExtenso = nomeMesExtenso(anoMes);
+      const mesExtensoCap = mesExtenso.charAt(0).toUpperCase() + mesExtenso.slice(1);
+      const semanasAtivas = faixas.filter(f => f.ent > 0 || f.sai > 0);
+      const qtdSemAtivas = semanasAtivas.length;
+
+      // ============================================================
+      // MOTOR DE ANALISE INTELIGENTE (BASEADO NOS NUMEROS REAIS)
+      // ============================================================
+      if (entrouMes === 0 && saiuMes === 0) {
+        // Caso 1: Mes sem movimentacoes
+        document.getElementById("relTextoObjetivo").textContent =
+          `Ainda não há entradas nem saídas financeiras registradas para o Bendito Sabor em ${mesExtenso}. ` +
+          `Assim que os recebimentos no Caixa e as despesas forem lançados, este relatório será preenchido automaticamente com a análise completa do período.`;
+
+        document.getElementById("relLeituraSemanal").textContent =
+          `Leitura semanal: nenhuma das semanas de ${mesExtenso} possui movimentação financeira registrada até o momento.`;
+
+        document.getElementById("relIndicadores").innerHTML = `
+          <li>Status do período: <strong>Sem movimentações registradas</strong>.</li>
+          <li>Saldo acumulado anterior disponível: <strong>${formatarMoeda(saldoAnterior)}</strong>.</li>
+          ${doacaoMes > 0 ? `<li>Doações registradas no período: <strong>${formatarMoeda(doacaoMes)}</strong>.</li>` : ""}
+        `;
+
+        document.getElementById("relPontosAtencao").innerHTML = `
+          <li><strong>Sem dados suficientes para análise:</strong> verifique se o mês selecionado está correto ou se os lançamentos de vendas (aba Caixa) e despesas (aba Despesas) já foram registrados.</li>
+        `;
+
+        document.getElementById("relParecer").textContent =
+          `Não é possível emitir parecer financeiro para ${mesExtenso} porque ainda não existem entradas ou saídas registradas neste período. ` +
+          `Mantenha os fechamentos diários no Caixa e o lançamento das despesas em dia para acompanhar a evolução do negócio.`;
+      } else {
+        // Classificacao da margem e saude do caixa
+        let statusMargem = "";
+        let descMargem = "";
+        if (entrouMes === 0 && saiuMes > 0) {
+          statusMargem = "Sem receitas registradas";
+          descMargem = "houve apenas registro de saídas no período, sem entradas contabilizadas no Caixa";
+        } else if (resultadoMes < 0) {
+          statusMargem = "Negativa (Déficit)";
+          descMargem = "as saídas superaram as entradas, gerando déficit de caixa";
+        } else if (margem < 10) {
+          statusMargem = "Apertada";
+          descMargem = "o caixa fechou no azul, mas com folga baixa e alta pressão de despesas";
+        } else if (margem < 25) {
+          statusMargem = "Equilibrada";
+          descMargem = "o negócio apresentou resultado saudável e equilibrado";
+        } else {
+          statusMargem = "Forte / Saudável";
+          descMargem = "o desempenho financeiro foi muito positivo, com boa geração de caixa";
+        }
+
+        // 1. Objetivo e visao geral
+        let textoObj =
+          `Este relatório apresenta a leitura gerencial das entradas e saídas de caixa do Bendito Sabor no mês de ${mesExtenso}, ` +
+          `com foco no resultado do período, no comportamento semanal e nos pontos que merecem acompanhamento. `;
+
+        if (entrouMes === 0 && saiuMes > 0) {
+          textoObj += `Até o momento, o mês registra apenas saídas no valor de ${formatarMoeda(saiuMes)}, sem entradas recebidas no Caixa, resultando em saldo negativo de ${formatarMoeda(resultadoMes)} no período.`;
+        } else if (saiuMes === 0 && entrouMes > 0) {
+          textoObj += `O mês registra entradas de ${formatarMoeda(entrouMes)} e nenhuma despesa lançada até o momento, apresentando resultado parcial de ${formatarMoeda(resultadoMes)}.`;
+        } else {
+          const tipoRes = resultadoMes > 0 ? "positivo" : (resultadoMes < 0 ? "negativo" : "equilibrado (zerado)");
+          const gastoPor100 = (saiuMes / entrouMes) * 100;
+          const sobraPor100 = (resultadoMes / entrouMes) * 100;
+          textoObj +=
+            `O mês encerrou com entradas de ${formatarMoeda(entrouMes)} e saídas de ${formatarMoeda(saiuMes)}, ` +
+            `gerando resultado ${tipoRes} de caixa de ${formatarMoeda(resultadoMes)} (margem de ${formatarPct(margem)}). `;
+          if (resultadoMes >= 0) {
+            textoObj += `Em termos simples, a cada R$ 100,00 que entraram, aproximadamente ${formatarMoeda(gastoPor100)} foram consumidos pelas saídas registradas e ${formatarMoeda(sobraPor100)} permaneceram como resultado do período.`;
+          } else {
+            textoObj += `Em termos simples, a cada R$ 100,00 que entraram, foram gastos aproximadamente ${formatarMoeda(gastoPor100)}, exigindo cobertura de ${formatarMoeda(Math.abs(sobraPor100))} do caixa acumulado.`;
+          }
+        }
+        document.getElementById("relTextoObjetivo").textContent = textoObj;
+
+        // 2. Leitura semanal (apenas semanas com movimento real)
+        const mediaEntAtiva = entrouMes / qtdSemAtivas;
+        const mediaSaiAtiva = saiuMes / qtdSemAtivas;
+        const melhorSem = [...semanasAtivas].sort((a, b) => b.res - a.res)[0];
+        const piorSem = [...semanasAtivas].sort((a, b) => a.res - b.res)[0];
+        const maiorSaidaSem = [...semanasAtivas].sort((a, b) => b.sai - a.sai)[0];
+        const menorEntSem = [...semanasAtivas].sort((a, b) => a.ent - b.ent)[0];
+
+        let leituraSem = "";
+        if (qtdSemAtivas === 1) {
+          leituraSem =
+            `Leitura semanal: toda a movimentação registrada até agora concentrou-se no período de ${melhorSem.nome}, ` +
+            `com entradas de ${formatarMoeda(melhorSem.ent)}, saídas de ${formatarMoeda(melhorSem.sai)} e resultado de ${formatarMoeda(melhorSem.res)}.`;
+        } else {
+          leituraSem =
+            `Leitura semanal (${qtdSemAtivas} semanas com movimentação): o melhor desempenho ocorreu em ${melhorSem.nome}, ` +
+            `com resultado de ${formatarMoeda(melhorSem.res)} (entradas de ${formatarMoeda(melhorSem.ent)} e saídas de ${formatarMoeda(melhorSem.sai)}). `;
+          if (piorSem.nome !== melhorSem.nome) {
+            if (piorSem.res < 0) {
+              leituraSem += `Por outro lado, o período de ${piorSem.nome} fechou no negativo em ${formatarMoeda(piorSem.res)}, sendo o principal ponto de pressão do mês. `;
+            } else if (piorSem.ent > 0 && piorSem.margem < 10) {
+              leituraSem += `Já o período de ${piorSem.nome} teve a margem mais apertada (${formatarPct(piorSem.margem)}), restando ${formatarMoeda(piorSem.res)} após saídas de ${formatarMoeda(piorSem.sai)}. `;
+            } else {
+              leituraSem += `Mesmo no período de menor sobra (${piorSem.nome}), o caixa manteve resultado positivo de ${formatarMoeda(piorSem.res)}. `;
+            }
+          }
+          const ultimaAtiva = semanasAtivas[semanasAtivas.length - 1];
+          if (ultimaAtiva.nome !== piorSem.nome && piorSem.res < ultimaAtiva.res && ultimaAtiva.res > 0) {
+            leituraSem += `Na reta final (${ultimaAtiva.nome}), houve sustentação positiva com resultado de ${formatarMoeda(ultimaAtiva.res)}.`;
+          }
+        }
+        document.getElementById("relLeituraSemanal").textContent = leituraSem;
+
+        // 3. Indicadores e interpretacao
+        const indicadores = [
+          `<li>Saídas sobre entradas: <strong>${entrouMes > 0 ? formatarPct(pctSaidas) : "Não aplicável (sem entradas)"}</strong>.</li>`,
+          `<li>Resultado sobre entradas: <strong>${entrouMes > 0 ? formatarPct(margem) : "Não aplicável"}</strong> - Classificação: <strong>${statusMargem}</strong>.</li>`,
+          `<li>Média semanal de entradas (${qtdSemAtivas} sem. com movimento): <strong>${formatarMoeda(mediaEntAtiva)}</strong>.</li>`,
+          `<li>Média semanal de saídas (${qtdSemAtivas} sem. com movimento): <strong>${formatarMoeda(mediaSaiAtiva)}</strong>.</li>`,
+          `<li>Média semanal de resultado: <strong>${formatarMoeda(resultadoMes / qtdSemAtivas)}</strong>.</li>`
+        ];
+        if (formaLider) {
+          indicadores.push(`<li>Principal forma de recebimento: <strong>${formaLider.nome}</strong> com ${formatarMoeda(formaLider.valor)} (${formatarPct(formaLider.pct)} das entradas).</li>`);
+        }
+        if (catLider) {
+          indicadores.push(`<li>Maior categoria de despesa: <strong>${catLider.nome}</strong> com ${formatarMoeda(catLider.valor)} (${formatarPct(catLider.pct)} das saídas).</li>`);
+        }
+        document.getElementById("relIndicadores").innerHTML = indicadores.join("");
+
+        // 4. Pontos de atencao (somente desvios e achados reais)
+        const pontos = [];
+
+        // Alerta de semana critica apenas se houver desvio real
+        if (qtdSemAtivas >= 2 && (piorSem.res < 0 || (piorSem.ent > 0 && piorSem.margem < 10))) {
+          pontos.push(
+            `<li><strong>Investigar o período de ${piorSem.nome}:</strong> foi a semana mais pressionada do mês (resultado de ${formatarMoeda(piorSem.res)}, com saídas de ${formatarMoeda(piorSem.sai)} frente a entradas de ${formatarMoeda(piorSem.ent)}). Conferir compras volumosas, pagamentos acumulados ou queda de movimento.</li>`
+          );
+        } else if (qtdSemAtivas >= 2 && maiorSaidaSem.sai > mediaSaiAtiva * 1.3 && maiorSaidaSem.sai > 0) {
+          pontos.push(
+            `<li><strong>Concentração de despesas em ${maiorSaidaSem.nome}:</strong> as saídas dessa semana (${formatarMoeda(maiorSaidaSem.sai)}) ficaram acima da média semanal (${formatarMoeda(mediaSaiAtiva)}). Vale confirmar se houve reposição maior de estoque ou despesa extraordinária.</li>`
+          );
+        }
+
+        // Alerta de queda nas entradas em alguma semana ativa
+        if (qtdSemAtivas >= 2 && mediaEntAtiva > 0 && menorEntSem.ent < mediaEntAtiva * 0.75) {
+          pontos.push(
+            `<li><strong>Oscilação nas entradas em ${menorEntSem.nome}:</strong> o faturamento dessa semana (${formatarMoeda(menorEntSem.ent)}) ficou mais de 25% abaixo da média semanal (${formatarMoeda(mediaEntAtiva)}). Avaliar dias fechados, clima ou necessidade de ações promocionais.</li>`
+          );
+        }
+
+        // Analise da principal categoria de despesa
+        if (catLider) {
+          if (catLider.pct >= 40) {
+            pontos.push(
+              `<li><strong>Peso elevado em ${catLider.nome}:</strong> essa categoria concentrou ${formatarPct(catLider.pct)} de todas as despesas (${formatarMoeda(catLider.valor)}). Recomenda-se cotar fornecedores, revisar desperdícios e acompanhar o custo semanal dessa conta.</li>`
+            );
+          } else {
+            pontos.push(
+              `<li><strong>Principal conta de despesa (${catLider.nome}):</strong> respondeu por ${formatarPct(catLider.pct)} das saídas (${formatarMoeda(catLider.valor)}), mantendo distribuição relativamente equilibrada entre as demais categorias.</li>`
+            );
+          }
+        } else if (entrouMes > 0) {
+          pontos.push(
+            `<li><strong>Nenhuma despesa registrada no mês:</strong> confirmar se todos os gastos com insumos, contas fixas e pessoal foram lançados na aba Despesas para evitar distorção na margem.</li>`
+          );
+        }
+
+        // Destaque comercial (produto que mais faturou / mais vendeu)
+        if (liderFaturamento) {
+          let txtProd = `<li><strong>Força comercial do cardápio:</strong> o item que mais gerou faturamento foi <strong>${liderFaturamento.nome}</strong> (${liderFaturamento.qtd} ${liderFaturamento.unidade}, somando ${formatarMoeda(liderFaturamento.total)})`;
+          if (liderQtd && liderQtd.nome !== liderFaturamento.nome) {
+            txtProd += `, enquanto o mais pedido em volume foi <strong>${liderQtd.nome}</strong> (${liderQtd.qtd} ${liderQtd.unidade})`;
+          }
+          txtProd += `. Garantir estoque e destaque para esses itens ajuda a sustentar o faturamento.</li>`;
+          pontos.push(txtProd);
+        }
+
+        // Alerta especifico se margem estiver negativa ou apertada
+        if (entrouMes > 0 && margem < 10) {
+          pontos.push(
+            `<li><strong>Atenção à margem (${formatarPct(margem)}):</strong> revisar preços de venda, ficha técnica dos pratos e despesas fixas para ampliar a sobra de caixa nos próximos meses.</li>`
+          );
+        }
+
+        // Se nao houve alertas graves, reforca boas praticas
+        if (pontos.length === 0) {
+          pontos.push(
+            `<li><strong>Regularidade operacional:</strong> o mês manteve bom equilíbrio entre entradas e saídas. Recomenda-se replicar as práticas da semana de ${melhorSem.nome} (${formatarMoeda(melhorSem.res)}) e manter o acompanhamento semanal.</li>`
+          );
+        }
+        document.getElementById("relPontosAtencao").innerHTML = pontos.join("");
+
+        // 5. Parecer gerencial (com cruzamento do mes anterior quando disponivel)
+        let parecer = `${mesExtensoCap} apresentou classificação de margem <strong>${statusMargem}</strong> para o Bendito Sabor: ${descMargem}, encerrando com resultado de ${formatarMoeda(resultadoMes)}`;
+        if (entrouMes > 0) {
+          parecer += ` e margem de ${formatarPct(margem)} sobre as entradas registradas.`;
+        } else {
+          parecer += `.`;
+        }
+
+        if (entrouMesAnt > 0 && entrouMes > 0) {
+          const varFat = ((entrouMes - entrouMesAnt) / entrouMesAnt) * 100;
+          const dirFat = varFat >= 0 ? "crescimento" : "queda";
+          const diffResAnt = resultadoMes - resMesAnt;
+          const dirRes = diffResAnt >= 0 ? "avanço" : "recuo";
+          parecer += ` Em comparação com ${nomeMesExtenso(anoMesAnt)}, houve ${dirFat} de ${formatarPct(Math.abs(varFat))} no faturamento (de ${formatarMoeda(entrouMesAnt)} para ${formatarMoeda(entrouMes)}) e ${dirRes} de ${formatarMoeda(Math.abs(diffResAnt))} no resultado de caixa.`;
+        }
+
+        if (catLider) {
+          parecer += ` A conta de maior impacto nas saídas foi ${catLider.nome} (${formatarPct(catLider.pct)} do total gasto).`;
+        }
+
+        if (resultadoMes < 0) {
+          parecer += ` O direcionamento imediato é conter despesas não essenciais, revisar a formação de preços e acompanhar o fluxo de caixa semana a semana para reverter o déficit.`;
+        } else if (margem < 10 && entrouMes > 0) {
+          parecer += ` O direcionamento gerencial recomendado é ajustar custos na principal categoria de despesa e impulsionar os itens de maior margem para dar mais segurança ao caixa.`;
+        } else {
+          parecer += ` O direcionamento gerencial recomendado é manter a disciplina no controle semanal, acompanhar o peso das despesas principais e replicar as ações das semanas de maior faturamento.`;
+        }
+        document.getElementById("relParecer").innerHTML = parecer;
+      }
+
+      // 6. Observacoes sobre os dados (sempre exato)
+      document.getElementById("relObservacoes").textContent =
+        `O saldo final de caixa de ${formatarMoeda(saldoFinal)} corresponde ao saldo anterior (${formatarMoeda(saldoAnterior)}) ` +
+        `acrescido do resultado de ${mesExtenso} (${formatarMoeda(resultadoMes)}), tratando-se de saldo acumulado. ` +
+        `Os registros de Doação somaram ${formatarMoeda(doacaoMes)} no período e não são somados ao saldo em dinheiro/conta. ` +
+        `Além disso, o valor de ${formatarMoeda(resultadoMes)} deve ser tratado como resultado de caixa, e não necessariamente como lucro líquido, ` +
+        `até que se confirme que todos os custos, despesas e obrigações foram registrados.`;
+
+      // Tabelas complementares do mes
+      document.getElementById("tabelaFormasMes").innerHTML = Object.entries(porForma).map(([f, total]) => `
+        <tr><td>${f}</td><td><strong>${formatarMoeda(total)}</strong></td></tr>
+      `).join("");
+
+      document.getElementById("tabelaDespesasCat").innerHTML = linhasCat.length === 0
+        ? `<tr><td colspan="3" style="color:var(--muted);">Sem despesas neste mês.</td></tr>`
+        : linhasCat.map(([cat, total]) => `
+            <tr><td>${cat}</td><td>${formatarMoeda(total)}</td><td>${saiuMes > 0 ? formatarPct((total / saiuMes) * 100) : "0,00%"}</td></tr>
+          `).join("");
+
+      document.getElementById("tabelaMaisVendidos").innerHTML = listaRank.length === 0
+        ? `<tr><td colspan="4" style="color:var(--muted);">Sem vendas neste mês.</td></tr>`
+        : listaRank.map(r => `
+            <tr><td>${r.nome}</td><td>${r.unidade}</td><td>${r.qtd}</td><td>${formatarMoeda(r.total)}</td></tr>
+          `).join("");
+    }
+
+    async function salvarSaldoInicial() {
+      const valor = Number(document.getElementById("inputSaldoInicial").value || 0).toFixed(2);
+      const { error } = await db.from("configuracoes")
+        .upsert({ chave: "saldo_inicial", valor: String(valor) });
+      if (error) return alert("Erro ao salvar saldo inicial: " + error.message);
+      alert("Saldo inicial atualizado!");
+      carregarRelatorioMensal();
+    }
+
+    // ============================================================
+    // 3B. RELATORIO POR PERIODO COMPLETO
+    // ============================================================
+    async function carregarRelatorioPeriodo() {
+      const iniStr = document.getElementById("perDataIni").value;
+      const fimStr = document.getElementById("perDataFim").value;
+      if (!iniStr || !fimStr) return alert("Selecione data inicial e data final.");
+      if (iniStr > fimStr) return alert("A data inicial deve ser menor ou igual à data final.");
+
+      const { inicio, fim } = intervaloPeriodoISO(iniStr, fimStr);
+      const [resPag, resDesp, resItens] = await Promise.all([
+        db.from("pagamentos").select("*").gte("pago_em", inicio).lte("pago_em", fim),
+        db.from("despesas").select("*").gte("data", iniStr).lte("data", fimStr),
+        db.from("comanda_itens").select("*").neq("status_cozinha", "cancelado").gte("criado_em", inicio).lte("criado_em", fim)
+      ]);
+
+      const pags = resPag.data || [];
+      const desps = resDesp.data || [];
+      const itens = resItens.data || [];
+
+      let entrou = 0;
+      let doacao = 0;
+      const porForma = {};
+      FORMAS_PAGAMENTO.forEach(f => porForma[f] = 0);
+      const porMes = {};
+
+      pags.forEach(p => {
+        const val = Number(p.valor_aplicado || 0);
+        const mesKey = p.pago_em.slice(0, 7);
+        if (!porMes[mesKey]) porMes[mesKey] = { ent: 0, sai: 0 };
+        porForma[p.forma_pagamento] = (porForma[p.forma_pagamento] || 0) + val;
+        if (p.forma_pagamento === "Doação") doacao += val;
+        else {
+          entrou += val;
+          porMes[mesKey].ent += val;
+        }
+      });
+
+      let saiu = 0;
+      const porCat = {};
+      desps.forEach(d => {
+        const val = Number(d.valor || 0);
+        const mesKey = d.data.slice(0, 7);
+        if (!porMes[mesKey]) porMes[mesKey] = { ent: 0, sai: 0 };
+        saiu += val;
+        porMes[mesKey].sai += val;
+        porCat[d.categoria] = (porCat[d.categoria] || 0) + val;
+      });
+
+      const res = entrou - saiu;
+      const margem = entrou > 0 ? (res / entrou) * 100 : 0;
+
+      document.getElementById("perEntrou").textContent = formatarMoeda(entrou);
+      document.getElementById("perSaiu").textContent = formatarMoeda(saiu);
+      document.getElementById("perRes").textContent = formatarMoeda(res);
+      document.getElementById("perMargem").textContent = formatarPct(margem);
+      document.getElementById("perInfoExtra").textContent =
+        `Período de ${formatarDataBR(iniStr)} até ${formatarDataBR(fimStr)} | Total em Doações: ${formatarMoeda(doacao)}`;
+
+      const mesesOrd = Object.keys(porMes).sort();
+      document.getElementById("perTabelaMeses").innerHTML = mesesOrd.length === 0
+        ? `<tr><td colspan="5" style="color:var(--muted);">Sem movimentações no período.</td></tr>`
+        : mesesOrd.map(m => {
+            const o = porMes[m];
+            const r = o.ent - o.sai;
+            const mg = o.ent > 0 ? (r / o.ent) * 100 : 0;
+            const [a, mm] = m.split("-");
+            return `<tr><td>${mm}/${a}</td><td>${formatarMoeda(o.ent)}</td><td>${formatarMoeda(o.sai)}</td><td class="${r >= 0 ? "positivo" : "negativo"}">${formatarMoeda(r)}</td><td>${formatarPct(mg)}</td></tr>`;
+          }).join("");
+
+      document.getElementById("perTabelaFormas").innerHTML = Object.entries(porForma).map(([f, v]) => `
+        <tr><td>${f}</td><td><strong>${formatarMoeda(v)}</strong></td></tr>
+      `).join("");
+
+      const catsOrd = Object.entries(porCat).sort((a, b) => b[1] - a[1]);
+      document.getElementById("perTabelaCats").innerHTML = catsOrd.length === 0
+        ? `<tr><td colspan="3" style="color:var(--muted);">Sem despesas no período.</td></tr>`
+        : catsOrd.map(([c, v]) => `
+            <tr><td>${c}</td><td>${formatarMoeda(v)}</td><td>${saiu > 0 ? formatarPct((v / saiu) * 100) : "0,00%"}</td></tr>
+          `).join("");
+
+      const rank = {};
+      itens.forEach(i => {
+        const k = `${i.nome_item}||${i.unidade || "Unid"}`;
+        if (!rank[k]) rank[k] = { nome: i.nome_item, unidade: i.unidade || "Unid", qtd: 0, total: 0 };
+        rank[k].qtd += Number(i.quantidade || 1);
+        rank[k].total += Number(i.preco_unitario || 0) * Number(i.quantidade || 1);
+      });
+      const rankOrd = Object.values(rank).sort((a, b) => b.qtd - a.qtd);
+      document.getElementById("perTabelaItens").innerHTML = rankOrd.length === 0
+        ? `<tr><td colspan="4" style="color:var(--muted);">Sem itens vendidos no período.</td></tr>`
+        : rankOrd.map(r => `<tr><td>${r.nome}</td><td>${r.unidade}</td><td>${r.qtd}</td><td>${formatarMoeda(r.total)}</td></tr>`).join("");
+    }
+
+    // ============================================================
+    // 3C. COMPARATIVO MES A VS MES B
+    // ============================================================
+    async function buscarResumoMes(anoMes) {
+      const [ano, mes] = anoMes.split("-").map(Number);
+      const ult = new Date(ano, mes, 0).getDate();
+      const dIni = `${anoMes}-01`;
+      const dFim = `${anoMes}-${String(ult).padStart(2, "0")}`;
+      const { inicio, fim } = intervaloMesISO(anoMes);
+
+      const [resPag, resDesp, resCom] = await Promise.all([
+        db.from("pagamentos").select("*").gte("pago_em", inicio).lte("pago_em", fim),
+        db.from("despesas").select("*").gte("data", dIni).lte("data", dFim),
+        db.from("comandas").select("id").eq("status", "paga").gte("fechada_em", inicio).lte("fechada_em", fim)
+      ]);
+
+      let ent = 0, doacao = 0;
+      const formas = {};
+      FORMAS_PAGAMENTO.forEach(f => formas[f] = 0);
+      (resPag.data || []).forEach(p => {
+        const v = Number(p.valor_aplicado || 0);
+        formas[p.forma_pagamento] = (formas[p.forma_pagamento] || 0) + v;
+        if (p.forma_pagamento === "Doação") doacao += v;
+        else ent += v;
+      });
+
+      let sai = 0;
+      const cats = {};
+      (resDesp.data || []).forEach(d => {
+        const v = Number(d.valor || 0);
+        sai += v;
+        cats[d.categoria] = (cats[d.categoria] || 0) + v;
+      });
+
+      const comandas = (resCom.data || []).length;
+      const res = ent - sai;
+      const margem = ent > 0 ? (res / ent) * 100 : 0;
+      const ticket = comandas > 0 ? ent / comandas : 0;
+
+      return { ent, sai, res, margem, doacao, comandas, ticket, formas, cats };
+    }
+
+    async function carregarComparativo() {
+      const mesA = document.getElementById("compMesA").value;
+      const mesB = document.getElementById("compMesB").value;
+      if (!mesA || !mesB) return alert("Selecione os dois meses para comparar.");
+
+      const [a, b] = await Promise.all([buscarResumoMes(mesA), buscarResumoMes(mesB)]);
+      const lblA = mesA.split("-").reverse().join("/");
+      const lblB = mesB.split("-").reverse().join("/");
+
+      document.getElementById("thMesA").textContent = lblA;
+      document.getElementById("thMesB").textContent = lblB;
+      document.getElementById("thFormasA").textContent = lblA;
+      document.getElementById("thFormasB").textContent = lblB;
+      document.getElementById("thCatA").textContent = lblA;
+      document.getElementById("thCatB").textContent = lblB;
+
+      function linhaComp(titulo, va, vb, tipo, inverterCor) {
+        const diff = vb - va;
+        const pct = va !== 0 ? (diff / Math.abs(va)) * 100 : (vb !== 0 ? 100 : 0);
+        const fmt = v => tipo === "moeda" ? formatarMoeda(v) : (tipo === "pct" ? formatarPct(v) : String(v));
+        const bom = inverterCor ? diff <= 0 : diff >= 0;
+        const classe = diff === 0 ? "" : (bom ? "positivo" : "negativo");
+        const sinal = diff > 0 ? "+" : "";
+        return `
+          <tr>
+            <td><strong>${titulo}</strong></td>
+            <td>${fmt(va)}</td>
+            <td>${fmt(vb)}</td>
+            <td class="${classe}">${sinal}${fmt(diff)}</td>
+            <td class="${classe}">${sinal}${formatarPct(pct)}</td>
+          </tr>
+        `;
+      }
+
+      document.getElementById("tabelaCompResumo").innerHTML = [
+        linhaComp("Faturamento (Entradas)", a.ent, b.ent, "moeda", false),
+        linhaComp("Despesas (Saídas)", a.sai, b.sai, "moeda", true),
+        linhaComp("Resultado do Mês", a.res, b.res, "moeda", false),
+        linhaComp("Margem sobre Receita", a.margem, b.margem, "pct", false),
+        linhaComp("Comandas Pagas", a.comandas, b.comandas, "num", false),
+        linhaComp("Ticket Médio", a.ticket, b.ticket, "moeda", false),
+        linhaComp("Doações", a.doacao, b.doacao, "moeda", false)
+      ].join("");
+
+      document.getElementById("tabelaCompFormas").innerHTML = FORMAS_PAGAMENTO.map(f => {
+        const va = a.formas[f] || 0;
+        const vb = b.formas[f] || 0;
+        const diff = vb - va;
+        return `<tr><td>${f}</td><td>${formatarMoeda(va)}</td><td>${formatarMoeda(vb)}</td><td class="${diff >= 0 ? "positivo" : "negativo"}">${diff > 0 ? "+" : ""}${formatarMoeda(diff)}</td></tr>`;
+      }).join("");
+
+      const todasCats = Array.from(new Set([...Object.keys(a.cats), ...Object.keys(b.cats)])).sort();
+      document.getElementById("tabelaCompCats").innerHTML = todasCats.length === 0
+        ? `<tr><td colspan="4" style="color:var(--muted);">Sem despesas nos meses comparados.</td></tr>`
+        : todasCats.map(c => {
+            const va = a.cats[c] || 0;
+            const vb = b.cats[c] || 0;
+            const diff = vb - va;
+            return `<tr><td>${c}</td><td>${formatarMoeda(va)}</td><td>${formatarMoeda(vb)}</td><td class="${diff <= 0 ? "positivo" : "negativo"}">${diff > 0 ? "+" : ""}${formatarMoeda(diff)}</td></tr>`;
+          }).join("");
+    }
+
+    // ============================================================
+    // 4. DESPESAS
+    // ============================================================
+    async function carregarDespesas() {
+      const [resCats, resDesp] = await Promise.all([
+        db.from("categorias_despesa").select("*").eq("ativo", true).order("nome"),
+        db.from("despesas").select("*").order("data", { ascending: false }).limit(150)
+      ]);
+
+      const cats = resCats.data || [];
+      const sel = document.getElementById("despCategoria");
+      if (cats.length === 0) {
+        sel.innerHTML = `<option value="Outros">Outros</option>`;
+      } else {
+        sel.innerHTML = cats.map(c => `<option value="${c.nome}">${c.nome}</option>`).join("");
+      }
+
+      const lista = resDesp.data || [];
+      document.getElementById("tabelaListaDespesas").innerHTML = lista.length === 0
+        ? `<tr><td colspan="5" style="color:var(--muted);">Nenhuma despesa lançada.</td></tr>`
+        : lista.map(d => `
+            <tr>
+              <td>${formatarDataBR(d.data)}</td>
+              <td>${d.descricao}</td>
+              <td>${d.categoria}</td>
+              <td><strong>${formatarMoeda(d.valor)}</strong></td>
+              <td><button class="btn btn-vermelho btn-sm" onclick="excluirDespesa(${d.id})">Excluir</button></td>
+            </tr>
+          `).join("");
+    }
+
+    async function lancarDespesa() {
+      const data = document.getElementById("despData").value;
+      const descricao = document.getElementById("despDescricao").value.trim();
+      const categoria = document.getElementById("despCategoria").value;
+      const valor = Number(document.getElementById("despValor").value || 0);
+
+      if (!data || !descricao || valor <= 0) return alert("Preencha data, descrição e valor válido.");
+
+      const { error } = await db.from("despesas").insert({ data, descricao, categoria, valor });
+      if (error) return alert("Erro ao lançar despesa: " + error.message);
+
+      document.getElementById("despDescricao").value = "";
+      document.getElementById("despValor").value = "";
+      carregarDespesas();
+    }
+
+    async function excluirDespesa(id) {
+      if (!confirm("Excluir esta despesa?")) return;
+      await db.from("despesas").delete().eq("id", id);
+      carregarDespesas();
+    }
+
+    // ============================================================
+    // 5. CADASTROS (CARDAPIO, CATEGORIAS DE DESPESA E MESAS)
+    // ============================================================
+    async function carregarCadastros() {
+      const [resMesas, resCard, resCats] = await Promise.all([
+        db.from("mesas").select("*").order("id"),
+        db.from("cardapio").select("*").order("categoria").order("nome"),
+        db.from("categorias_despesa").select("*").order("nome")
+      ]);
+
+      document.getElementById("tabelaMesasGestao").innerHTML = (resMesas.data || []).map(m => `
+        <tr>
+          <td>${m.nome}</td>
+          <td><span class="badge ${m.ativo ? "badge-verde" : "badge-cinza"}">${m.ativo ? "Ativa" : "Desativada"}</span></td>
+          <td>
+            <button class="btn btn-sm ${m.ativo ? "btn-claro" : "btn-verde"}" onclick="alternarMesa(${m.id}, ${!m.ativo})">
+              ${m.ativo ? "Desativar" : "Reativar"}
+            </button>
+          </td>
+        </tr>
+      `).join("");
+
+      document.getElementById("tabelaCatDespGestao").innerHTML = (resCats.data || []).map(c => `
+        <tr>
+          <td>${c.nome}</td>
+          <td><span class="badge ${c.ativo ? "badge-verde" : "badge-cinza"}">${c.ativo ? "Ativa" : "Desativada"}</span></td>
+          <td>
+            <button class="btn btn-sm ${c.ativo ? "btn-claro" : "btn-verde"}" onclick="alternarCatDesp(${c.id}, ${!c.ativo})">
+              ${c.ativo ? "Desativar" : "Reativar"}
+            </button>
+          </td>
+        </tr>
+      `).join("");
+
+      cardapioListaGestao = resCard.data || [];
+      document.getElementById("tabelaCardapioGestao").innerHTML = cardapioListaGestao.map(c => `
+        <tr>
+          <td>${c.nome}</td>
+          <td>${c.categoria}</td>
+          <td>${c.unidade || "Unid"}</td>
+          <td>${formatarMoeda(c.preco)}</td>
+          <td><span class="badge ${c.ativo ? "badge-verde" : "badge-cinza"}">${c.ativo ? "Ativo" : "Desativado"}</span></td>
+          <td style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button class="btn btn-sm btn-laranja" onclick="editarItem(${c.id})">Editar</button>
+            <button class="btn btn-sm ${c.ativo ? "btn-claro" : "btn-verde"}" onclick="alternarItem(${c.id}, ${!c.ativo})">
+              ${c.ativo ? "Desativar" : "Reativar"}
+            </button>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    async function salvarNovaMesa() {
+      const nome = document.getElementById("cadMesaNome").value.trim();
+      if (!nome) return alert("Informe o nome da mesa.");
+      const { error } = await db.from("mesas").insert({ nome, ativo: true });
+      if (error) return alert("Erro: " + error.message);
+      document.getElementById("cadMesaNome").value = "";
+      carregarCadastros();
+    }
+
+    async function alternarMesa(id, novoEstado) {
+      await db.from("mesas").update({ ativo: novoEstado }).eq("id", id);
+      carregarCadastros();
+    }
+
+    async function salvarNovaCategoriaDesp() {
+      const nome = document.getElementById("cadCatDespNome").value.trim();
+      if (!nome) return alert("Informe o nome da categoria.");
+      const { error } = await db.from("categorias_despesa").insert({ nome, ativo: true });
+      if (error) return alert("Erro: " + error.message);
+      document.getElementById("cadCatDespNome").value = "";
+      carregarCadastros();
+    }
+
+    async function alternarCatDesp(id, novoEstado) {
+      await db.from("categorias_despesa").update({ ativo: novoEstado }).eq("id", id);
+      carregarCadastros();
+    }
+
+    function editarItem(id) {
+      const item = cardapioListaGestao.find(c => c.id === id);
+      if (!item) return;
+
+      itemEditandoId = id;
+      document.getElementById("cadItemNome").value = item.nome || "";
+      document.getElementById("cadItemCat").value = item.categoria || "";
+      document.getElementById("cadItemPreco").value = Number(item.preco || 0).toFixed(2);
+
+      const selUnid = document.getElementById("cadItemUnidade");
+      const unid = item.unidade || "Unid";
+      if (!Array.from(selUnid.options).some(o => o.value === unid)) {
+        const opt = document.createElement("option");
+        opt.value = unid;
+        opt.textContent = unid;
+        selUnid.appendChild(opt);
+      }
+      selUnid.value = unid;
+
+      const aviso = document.getElementById("avisoEdicaoItem");
+      aviso.textContent = `Editando item: ${item.nome} - Altere os campos abaixo e clique em Salvar Alterações.`;
+      aviso.classList.remove("hidden");
+
+      document.getElementById("btnSalvarItem").textContent = "Salvar Alterações";
+      document.getElementById("btnCancelarEdicaoItem").classList.remove("hidden");
+      document.getElementById("cardCadastroCardapio").scrollIntoView({ behavior: "smooth", block: "start" });
+      document.getElementById("cadItemNome").focus();
+    }
+
+    function cancelarEdicaoItem() {
+      itemEditandoId = null;
+      document.getElementById("cadItemNome").value = "";
+      document.getElementById("cadItemCat").value = "";
+      document.getElementById("cadItemPreco").value = "";
+      document.getElementById("cadItemUnidade").selectedIndex = 0;
+      document.getElementById("avisoEdicaoItem").classList.add("hidden");
+      document.getElementById("btnSalvarItem").textContent = "Adicionar Item";
+      document.getElementById("btnCancelarEdicaoItem").classList.add("hidden");
+    }
+
+    async function salvarNovoItem() {
+      const nome = document.getElementById("cadItemNome").value.trim();
+      const categoria = document.getElementById("cadItemCat").value.trim() || "Geral";
+      const unidade = document.getElementById("cadItemUnidade").value || "Unid";
+      const preco = Number(document.getElementById("cadItemPreco").value || 0);
+      if (!nome || preco < 0) return alert("Preencha o nome e um preço válido.");
+
+      if (itemEditandoId) {
+        const { error } = await db.from("cardapio")
+          .update({ nome, categoria, unidade, preco })
+          .eq("id", itemEditandoId);
+        if (error) return alert("Erro ao atualizar item: " + error.message);
+        cancelarEdicaoItem();
+      } else {
+        const { error } = await db.from("cardapio")
+          .insert({ nome, categoria, unidade, preco, ativo: true });
+        if (error) return alert("Erro: " + error.message);
+        document.getElementById("cadItemNome").value = "";
+        document.getElementById("cadItemPreco").value = "";
+      }
+      carregarCadastros();
+    }
+
+    async function alternarItem(id, novoEstado) {
+      await db.from("cardapio").update({ ativo: novoEstado }).eq("id", id);
+      carregarCadastros();
+    }
+
+    // ============================================================
+    // 6. BACKUP COMPLETO EM PLANILHA EXCEL (.xlsx)
+    // ============================================================
+    async function gerarBackupExcel() {
+      if (typeof XLSX === "undefined") {
+        return alert("Biblioteca de Excel não carregada. Verifique a conexão com a internet.");
+      }
+
+      const [resConf, resPags, resDesps, resItens, resMesas, resCard, resCats] = await Promise.all([
+        db.from("configuracoes").select("*").eq("chave", "saldo_inicial").maybeSingle(),
+        db.from("pagamentos").select("*").order("pago_em"),
+        db.from("despesas").select("*").order("data"),
+        db.from("comanda_itens").select("*").neq("status_cozinha", "cancelado").order("criado_em"),
+        db.from("mesas").select("*").order("id"),
+        db.from("cardapio").select("*").order("categoria").order("nome"),
+        db.from("categorias_despesa").select("*").order("nome")
+      ]);
+
+      const saldoInicial = Number(resConf.data?.valor || 0);
+      const pags = resPags.data || [];
+      const desps = resDesps.data || [];
+      const itens = resItens.data || [];
+
+      // Agrupa vendas, despesas e resultado mes a mes
+      const mesesMap = {};
+      function initMes(m) {
+        if (!mesesMap[m]) {
+          mesesMap[m] = { ent: 0, doacao: 0, sai: 0, formas: {} };
+          FORMAS_PAGAMENTO.forEach(f => mesesMap[m].formas[f] = 0);
+        }
+      }
+
+      pags.forEach(p => {
+        const m = p.pago_em.slice(0, 7);
+        initMes(m);
+        const v = Number(p.valor_aplicado || 0);
+        mesesMap[m].formas[p.forma_pagamento] = (mesesMap[m].formas[p.forma_pagamento] || 0) + v;
+        if (p.forma_pagamento === "Doação") mesesMap[m].doacao += v;
+        else mesesMap[m].ent += v;
+      });
+
+      desps.forEach(d => {
+        const m = d.data.slice(0, 7);
+        initMes(m);
+        mesesMap[m].sai += Number(d.valor || 0);
+      });
+
+      const mesesOrd = Object.keys(mesesMap).sort();
+      let saldoAcum = saldoInicial;
+
+      const abaResumoMensal = mesesOrd.map(m => {
+        const o = mesesMap[m];
+        const res = Number((o.ent - o.sai).toFixed(2));
+        saldoAcum = Number((saldoAcum + res).toFixed(2));
+        const margem = o.ent > 0 ? Number(((res / o.ent) * 100).toFixed(2)) : 0;
+        const [a, mm] = m.split("-");
+        return {
+          "Mês": `${mm}/${a}`,
+          "Vendas / Entradas (R$)": Number(o.ent.toFixed(2)),
+          "Despesas / Saídas (R$)": Number(o.sai.toFixed(2)),
+          "Resultado do Mês (R$)": res,
+          "Margem (%)": margem,
+          "Doações (R$)": Number(o.doacao.toFixed(2)),
+          "Saldo Acumulado (R$)": saldoAcum
+        };
+      });
+
+      const abaVendasForma = mesesOrd.map(m => {
+        const o = mesesMap[m];
+        const [a, mm] = m.split("-");
+        const linha = { "Mês": `${mm}/${a}` };
+        FORMAS_PAGAMENTO.forEach(f => linha[f] = Number((o.formas[f] || 0).toFixed(2)));
+        linha["Total Entradas (sem Doação)"] = Number(o.ent.toFixed(2));
+        return linha;
+      });
+
+      const abaDespesas = desps.map(d => ({
+        "Data": formatarDataBR(d.data),
+        "Mês": d.data.slice(5, 7) + "/" + d.data.slice(0, 4),
+        "Descrição": d.descricao,
+        "Categoria": d.categoria,
+        "Valor (R$)": Number(d.valor || 0)
+      }));
+
+      const abaItens = itens.map(i => ({
+        "Data": formatarDataBR(i.criado_em),
+        "Mês": i.criado_em.slice(5, 7) + "/" + i.criado_em.slice(0, 4),
+        "Item": i.nome_item,
+        "Unidade": i.unidade || "Unid",
+        "Quantidade": Number(i.quantidade || 1),
+        "Preço Unitário (R$)": Number(i.preco_unitario || 0),
+        "Total (R$)": Number((Number(i.preco_unitario || 0) * Number(i.quantidade || 1)).toFixed(2))
+      }));
+
+      const abaCardapio = (resCard.data || []).map(c => ({
+        "Item": c.nome,
+        "Categoria": c.categoria,
+        "Unidade": c.unidade || "Unid",
+        "Preço (R$)": Number(c.preco || 0),
+        "Status": c.ativo ? "Ativo" : "Desativado"
+      }));
+
+      const abaMesasCats = [
+        ...(resMesas.data || []).map(m => ({ "Tipo": "Mesa", "Nome": m.nome, "Status": m.ativo ? "Ativa" : "Desativada" })),
+        ...(resCats.data || []).map(c => ({ "Tipo": "Categoria Despesa", "Nome": c.nome, "Status": c.ativo ? "Ativa" : "Desativada" }))
+      ];
+
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(abaResumoMensal.length ? abaResumoMensal : [{ "Aviso": "Sem dados" }]), "Resumo Mes a Mes");
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(abaVendasForma.length ? abaVendasForma : [{ "Aviso": "Sem dados" }]), "Vendas por Forma");
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(abaDespesas.length ? abaDespesas : [{ "Aviso": "Sem dados" }]), "Despesas");
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(abaItens.length ? abaItens : [{ "Aviso": "Sem dados" }]), "Itens Vendidos");
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(abaCardapio.length ? abaCardapio : [{ "Aviso": "Sem dados" }]), "Cardapio");
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(abaMesasCats.length ? abaMesasCats : [{ "Aviso": "Sem dados" }]), "Mesas e Categorias");
+
+      const nomeArquivo = `Backup_Bendito_Sabor_${hojeISO()}.xlsx`;
+      XLSX.writeFile(wb, nomeArquivo);
+    }
+
+    checarSessao();
+  </script>
+</body>
+</html>

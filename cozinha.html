@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bendito Sabor - Cozinha</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="logo.png" alt="Bendito Sabor" class="logo-img" onerror="this.style.display='none'">
+      <div>
+        <h1>Bendito Sabor</h1>
+        <small>Cozinha - Fila de Pedidos</small>
+      </div>
+    </div>
+    <nav>
+      <a href="index.html">Início</a>
+      <a href="atendimento.html">Atendimento</a>
+      <a href="gestao.html">Gestão</a>
+      <button onclick="carregarFila()">Atualizar</button>
+    </nav>
+  </header>
+
+  <main class="container">
+    <div class="card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+      <div>
+        <strong style="color:var(--vermelho); display:block;">Leitura de Pedidos por Voz</strong>
+        <span id="statusFila" style="color:var(--muted); font-size:0.88rem;">Carregando fila...</span>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button id="btnVozAuto" class="btn btn-laranja" onclick="alternarVozAutomatica()">
+          Ativar Leitura Automática
+        </button>
+        <button class="btn btn-claro" onclick="lerTodosPendentes()">
+          Ouvir Toda a Fila
+        </button>
+      </div>
+    </div>
+
+    <div id="filaCozinha" class="fila-grid"></div>
+  </main>
+
+  <script>
+    let vozAutomatica = false;
+    let itensAnunciados = new Set();
+    let primeiraCarga = true;
+    let gruposAtuais = {};
+
+    function falarTexto(texto) {
+      if (!("speechSynthesis" in window)) {
+        alert("Este navegador não suporta leitura por voz.");
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const fala = new SpeechSynthesisUtterance(texto);
+      fala.lang = "pt-BR";
+      fala.rate = 0.92;
+      fala.pitch = 1;
+      window.speechSynthesis.speak(fala);
+    }
+
+    function alternarVozAutomatica() {
+      vozAutomatica = !vozAutomatica;
+      const btn = document.getElementById("btnVozAuto");
+      if (vozAutomatica) {
+        btn.textContent = "Voz Automática Ativada";
+        btn.classList.remove("btn-laranja");
+        btn.classList.add("btn-verde");
+        falarTexto("Leitura automática ativada. Os novos pedidos serão falados em voz alta.");
+      } else {
+        btn.textContent = "Ativar Leitura Automática";
+        btn.classList.remove("btn-verde");
+        btn.classList.add("btn-laranja");
+        window.speechSynthesis.cancel();
+      }
+    }
+
+    function montarFraseItem(tituloMesa, item) {
+      let frase = `${tituloMesa}. ${item.quantidade} ${item.nome_item}.`;
+      if (item.observacao) {
+        frase += ` Observação: ${item.observacao}.`;
+      }
+      return frase;
+    }
+
+    function ouvirItemEspecifico(chaveGrupo, itemId) {
+      const grupo = gruposAtuais[chaveGrupo];
+      if (!grupo) return;
+      const item = grupo.itens.find(i => i.id === itemId);
+      if (!item) return;
+      falarTexto(montarFraseItem(grupo.titulo, item));
+    }
+
+    function ouvirMesaInteira(chaveGrupo) {
+      const grupo = gruposAtuais[chaveGrupo];
+      if (!grupo || grupo.itens.length === 0) return;
+      const detalhes = grupo.itens.map(i => {
+        let parte = `${i.quantidade} ${i.nome_item}`;
+        if (i.observacao) parte += `, observação ${i.observacao}`;
+        return parte;
+      }).join(". ");
+      falarTexto(`Pedidos da ${grupo.titulo}. ${detalhes}.`);
+    }
+
+    function lerTodosPendentes() {
+      const listaGrupos = Object.values(gruposAtuais);
+      if (listaGrupos.length === 0) {
+        return falarTexto("Não há pedidos pendentes na cozinha.");
+      }
+      const textoCompleto = listaGrupos.map(grupo => {
+        const itensTxt = grupo.itens.map(i => {
+          let p = `${i.quantidade} ${i.nome_item}`;
+          if (i.observacao) p += `, observação ${i.observacao}`;
+          return p;
+        }).join(". ");
+        return `${grupo.titulo}: ${itensTxt}`;
+      }).join(". Próximo pedido. ");
+
+      falarTexto(`Fila da cozinha. ${textoCompleto}.`);
+    }
+
+    async function carregarFila() {
+      if (!verificarConexao()) return;
+
+      const { data, error } = await db
+        .from("comanda_itens")
+        .select("*, comandas(id, identificacao, status)")
+        .eq("enviar_cozinha", true)
+        .eq("status_cozinha", "pendente")
+        .order("criado_em", { ascending: true });
+
+      if (error) {
+        document.getElementById("statusFila").textContent = "Erro ao carregar fila: " + error.message;
+        return;
+      }
+
+      const itens = data || [];
+      document.getElementById("statusFila").textContent =
+        `${itens.length} pedido(s) pendente(s) - atualizado às ${new Date().toLocaleTimeString("pt-BR")}`;
+
+      const novosItens = [];
+      itens.forEach(item => {
+        if (!itensAnunciados.has(item.id)) {
+          itensAnunciados.add(item.id);
+          if (!primeiraCarga) {
+            novosItens.push(item);
+          }
+        }
+      });
+      primeiraCarga = false;
+
+      if (vozAutomatica && novosItens.length > 0) {
+        const anuncio = novosItens.map(item => {
+          const titulo = item.comandas?.identificacao || `Comanda ${item.comanda_id}`;
+          return montarFraseItem(titulo, item);
+        }).join(" ");
+        falarTexto(`Novo pedido! ${anuncio}`);
+      }
+
+      const container = document.getElementById("filaCozinha");
+      if (itens.length === 0) {
+        gruposAtuais = {};
+        container.innerHTML = `<div class="card"><p style="color:var(--muted);">Nenhum pedido pendente na cozinha.</p></div>`;
+        return;
+      }
+
+      const grupos = {};
+      itens.forEach(item => {
+        const chave = String(item.comanda_id);
+        if (!grupos[chave]) {
+          grupos[chave] = {
+            titulo: item.comandas?.identificacao || `Comanda #${item.comanda_id}`,
+            itens: []
+          };
+        }
+        grupos[chave].itens.push(item);
+      });
+      gruposAtuais = grupos;
+
+      container.innerHTML = Object.entries(grupos).map(([chave, grupo]) => `
+        <div class="card" style="border-top: 4px solid var(--vermelho);">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
+            <h2 style="margin:0;">${grupo.titulo}</h2>
+            <button class="btn btn-sm btn-laranja" onclick="ouvirMesaInteira('${chave}')">Ouvir Mesa</button>
+          </div>
+          ${grupo.itens.map(i => `
+            <div class="pedido-item">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <strong>${i.quantidade}x ${i.nome_item} <small style="color:var(--muted);">(${i.unidade || "Unid"})</small></strong>
+                <small style="color:var(--muted);">${formatarHora(i.criado_em)}</small>
+              </div>
+              ${i.observacao ? `<div class="pedido-obs">Obs: ${i.observacao}</div>` : ""}
+              <div style="display:flex; gap:8px; margin-top:10px;">
+                <button class="btn btn-claro btn-sm" onclick="ouvirItemEspecifico('${chave}', ${i.id})">Ouvir</button>
+                <button class="btn btn-verde btn-sm" style="flex:1;" onclick="atualizarItem(${i.id}, 'entregue')">Entregue</button>
+                <button class="btn btn-vermelho btn-sm" style="flex:1;" onclick="atualizarItem(${i.id}, 'cancelado')">Cancelado</button>
+              </div>
+            </div>
+          `).join("")}
+        </div>
+      `).join("");
+    }
+
+    async function atualizarItem(id, novoStatus) {
+      if (novoStatus === "cancelado") {
+        const ok = confirm("Cancelar este item? Ele deixará de contar no total da comanda.");
+        if (!ok) return;
+      }
+      const { error } = await db
+        .from("comanda_itens")
+        .update({ status_cozinha: novoStatus })
+        .eq("id", id);
+
+      if (error) return alert("Erro ao atualizar pedido: " + error.message);
+      await carregarFila();
+    }
+
+    carregarFila();
+    setInterval(carregarFila, 5000);
+  </script>
+</body>
+</html>

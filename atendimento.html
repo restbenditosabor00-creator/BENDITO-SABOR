@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bendito Sabor - Atendimento</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="logo.png" alt="Bendito Sabor" class="logo-img" onerror="this.style.display='none'">
+      <div>
+        <h1>Bendito Sabor</h1>
+        <small>Atendimento</small>
+      </div>
+    </div>
+    <nav>
+      <a href="index.html">Início</a>
+      <a href="cozinha.html">Cozinha</a>
+      <a href="gestao.html">Gestão</a>
+      <button onclick="carregarTela()">Atualizar</button>
+    </nav>
+  </header>
+
+  <main class="container">
+    <div class="card">
+      <div class="form-row" style="justify-content: space-between; align-items: center; margin-bottom:0;">
+        <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+          <button class="btn btn-laranja" onclick="abrirVendaBalcao()">+ Venda Balcão</button>
+          <label style="display:flex; align-items:center; gap:6px; font-size:0.88rem; cursor:pointer; background:#f3f5f8; padding:8px 10px; border-radius:7px;">
+            <input type="checkbox" id="chkAutoPrint" onchange="salvarPreferenciaImpressao()">
+            Imprimir automático (RawBT)
+          </label>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <span id="resumoAbertas" class="badge badge-laranja">0 abertas</span>
+          <span id="resumoFechadas" class="badge badge-vermelho">0 aguardando caixa</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Grade de Mesas -->
+    <div class="card">
+      <h2>Mesas</h2>
+      <p style="font-size:0.84rem; color:var(--muted); margin-bottom:12px;">
+        Toque em uma mesa para lançar pedidos. Depois de fechar o pedido, o recebimento é feito no Caixa (Gestão) e a mesa volta a ficar livre automaticamente.
+      </p>
+      <div id="gridMesas" class="grid-mesas"></div>
+    </div>
+
+    <!-- Comandas de Balcao em aberto ou aguardando caixa -->
+    <div class="card" id="cardBalcaoAbertas">
+      <h2>Vendas Balcão</h2>
+      <div id="gridBalcao" class="grid-mesas"></div>
+    </div>
+  </main>
+
+  <!-- Modal da Comanda -->
+  <div id="modalComanda" class="modal-bg">
+    <div class="modal">
+      <div class="modal-header">
+        <div>
+          <h2 id="tituloComanda" style="margin:0;">Comanda</h2>
+          <small id="subtituloComanda" style="color:var(--muted);"></small>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-laranja btn-sm" onclick="reimprimirCozinha()">Imprimir Cozinha</button>
+          <button class="btn btn-claro btn-sm" onclick="fecharModal()">Voltar</button>
+        </div>
+      </div>
+
+      <!-- Aviso quando o pedido ja esta fechado aguardando caixa -->
+      <div id="avisoFechadoCaixa" class="alerta-aviso hidden">
+        Pedido fechado e enviado para o Caixa (Gestão). Se o cliente quiser pedir mais alguma coisa antes de pagar, clique em Reabrir Pedido.
+      </div>
+
+      <!-- Adicionar Item (visivel apenas quando comanda esta aberta) -->
+      <div id="boxAdicionarItem" class="card" style="background:#f9fafb;">
+        <div class="form-row">
+          <div class="field">
+            <label for="selEnviarCozinha">Enviar para cozinha</label>
+            <select id="selEnviarCozinha">
+              <option value="true">Sim (vai para fila da cozinha)</option>
+              <option value="false">Não (entrega imediata)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="obsItem">Observação para o próximo item</label>
+            <input type="text" id="obsItem" placeholder="Ex: sem cebola, gelo e limão...">
+          </div>
+        </div>
+        <div class="field">
+          <label for="buscaCardapio">Toque no item para adicionar</label>
+          <input type="text" id="buscaCardapio" placeholder="Filtrar cardápio..." oninput="renderizarCardapio()">
+        </div>
+        <div id="listaCardapio" class="cardapio-grid"></div>
+      </div>
+
+      <!-- Itens da Comanda -->
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <h2 style="margin:0;">Itens do Pedido</h2>
+          <strong id="totalComandaModal" style="font-size:1.15rem; color:var(--vermelho);">R$ 0,00</strong>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Item</th>
+                <th>Status</th>
+                <th>Valor</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="tabelaItensComanda"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Acoes de Fechar / Reabrir Pedido -->
+      <div class="card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <span style="font-size:0.86rem; color:var(--muted);">
+          O pagamento e a liberação da mesa são feitos na aba Caixa da Gestão.
+        </span>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button id="btnCancelarVazia" class="btn btn-claro hidden" onclick="cancelarComandaVazia()">Liberar Mesa (Sem Itens)</button>
+          <button id="btnFecharPedido" class="btn btn-verde" onclick="fecharPedidoParaCaixa()">Fechar Pedido (Enviar p/ Caixa)</button>
+          <button id="btnReabrirPedido" class="btn btn-laranja hidden" onclick="reabrirPedido()">Reabrir Pedido</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let mesas = [];
+    let cardapio = [];
+    let comandasAtivas = [];
+    let comandaAtualId = null;
+
+    // ============================================================
+    // INTEGRACAO DE IMPRESSAO TERMICA 58mm VIA RAWBT (ANDROID)
+    // ============================================================
+    function carregarPreferenciaImpressao() {
+      const salvo = localStorage.getItem("rawbt_auto_print");
+      document.getElementById("chkAutoPrint").checked = salvo === null ? true : salvo === "true";
+    }
+
+    function salvarPreferenciaImpressao() {
+      const ativo = document.getElementById("chkAutoPrint").checked;
+      localStorage.setItem("rawbt_auto_print", String(ativo));
+    }
+
+    function limparTextoImpressora(texto) {
+      return (texto || "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^\x20-\x7E\n]/g, "");
+    }
+
+    function montarEscPosBase64(linhas) {
+      const bytes = [];
+      bytes.push(0x1B, 0x40);
+      linhas.forEach(linha => {
+        bytes.push(0x1B, 0x61, linha.align || 0);
+        bytes.push(0x1B, 0x21, linha.style || 0x00);
+        const textoLimpo = limparTextoImpressora(linha.texto) + "\n";
+        for (let i = 0; i < textoLimpo.length; i++) {
+          bytes.push(textoLimpo.charCodeAt(i));
+        }
+      });
+      bytes.push(0x1B, 0x21, 0x00, 0x0A, 0x0A, 0x0A, 0x0A);
+
+      let binario = "";
+      for (let i = 0; i < bytes.length; i++) {
+        binario += String.fromCharCode(bytes[i]);
+      }
+      return btoa(binario);
+    }
+
+    function enviarParaRawBT(linhas) {
+      const base64 = montarEscPosBase64(linhas);
+      const intentUrl = `intent:base64,${base64}#Intent;scheme=rawbt;package=ru.a402d.rawbtprinter;end;`;
+      window.location.href = intentUrl;
+    }
+
+    function imprimirCupomCozinha(tituloMesa, itensParaImprimir) {
+      const hora = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+      const linhas = [
+        { texto: "BENDITO SABOR - COZINHA", align: 1, style: 0x08 },
+        { texto: tituloMesa.toUpperCase(), align: 1, style: 0x38 },
+        { texto: `Hora: ${hora}`, align: 1, style: 0x00 },
+        { texto: "--------------------------------", align: 0, style: 0x00 }
+      ];
+
+      itensParaImprimir.forEach(item => {
+        const unidTxt = item.unidade ? ` (${item.unidade})` : "";
+        linhas.push({ texto: `${item.quantidade}x ${item.nome_item}${unidTxt}`, align: 0, style: 0x18 });
+        if (item.observacao) {
+          linhas.push({ texto: `OBS: ${item.observacao}`, align: 0, style: 0x08 });
+        }
+        linhas.push({ texto: "--------------------------------", align: 0, style: 0x00 });
+      });
+
+      enviarParaRawBT(linhas);
+    }
+
+    function reimprimirCozinha() {
+      const comanda = comandasAtivas.find(c => c.id === comandaAtualId);
+      if (!comanda) return;
+      const itens = (comanda.comanda_itens || []).filter(
+        i => i.enviar_cozinha && i.status_cozinha !== "cancelado"
+      );
+      if (itens.length === 0) {
+        return alert("Esta comanda não tem itens ativos enviados para a cozinha.");
+      }
+      imprimirCupomCozinha(comanda.identificacao || `Comanda #${comanda.id}`, itens);
+    }
+
+    // ============================================================
+    // LOGICA PRINCIPAL DO ATENDIMENTO
+    // ============================================================
+    async function carregarTela() {
+      if (!verificarConexao()) return;
+
+      const [resMesas, resCardapio, resComandas] = await Promise.all([
+        db.from("mesas").select("*").eq("ativo", true).order("id"),
+        db.from("cardapio").select("*").eq("ativo", true).order("categoria").order("nome"),
+        db.from("comandas")
+          .select("*, comanda_itens(*)")
+          .in("status", ["aberta", "fechada"])
+          .order("aberta_em")
+      ]);
+
+      mesas = resMesas.data || [];
+      cardapio = resCardapio.data || [];
+      comandasAtivas = resComandas.data || [];
+
+      renderizarMesas();
+      renderizarBalcao();
+
+      if (comandaAtualId) {
+        const aindaAtiva = comandasAtivas.find(c => c.id === comandaAtualId);
+        if (aindaAtiva) {
+          renderizarComandaModal(aindaAtiva);
+        } else {
+          // Foi paga no Caixa da Gestao, fecha modal e libera mesa
+          fecharModal();
+        }
+      }
+    }
+
+    function calcularTotalComanda(comanda) {
+      return (comanda.comanda_itens || [])
+        .filter(i => i.status_cozinha !== "cancelado")
+        .reduce((acc, i) => acc + Number(i.preco_unitario) * Number(i.quantidade), 0);
+    }
+
+    function renderizarMesas() {
+      const grid = document.getElementById("gridMesas");
+      let abertasCount = 0;
+      let fechadasCount = 0;
+
+      if (mesas.length === 0) {
+        grid.innerHTML = `<p style="color:var(--muted);">Nenhuma mesa ativa. Cadastre mesas na tela de Gestão.</p>`;
+      } else {
+        grid.innerHTML = mesas.map(mesa => {
+          const comanda = comandasAtivas.find(c => c.tipo === "mesa" && c.mesa_id === mesa.id);
+          if (comanda) {
+            const total = calcularTotalComanda(comanda);
+            if (comanda.status === "fechada") {
+              fechadasCount++;
+              return `
+                <button class="mesa-btn fechada" onclick="abrirComandaMesa(${mesa.id})">
+                  <span class="nome">${mesa.nome}</span>
+                  <span class="status">Fechada - Aguardando Caixa</span>
+                  <span class="total">${formatarMoeda(total)}</span>
+                </button>
+              `;
+            }
+            abertasCount++;
+            return `
+              <button class="mesa-btn aberta" onclick="abrirComandaMesa(${mesa.id})">
+                <span class="nome">${mesa.nome}</span>
+                <span class="status">Aberta (${formatarHora(comanda.aberta_em)})</span>
+                <span class="total">${formatarMoeda(total)}</span>
+              </button>
+            `;
+          }
+          return `
+            <button class="mesa-btn" onclick="abrirComandaMesa(${mesa.id})">
+              <span class="nome">${mesa.nome}</span>
+              <span class="status">Livre</span>
+            </button>
+          `;
+        }).join("");
+      }
+
+      document.getElementById("resumoAbertas").textContent = `${abertasCount} aberta(s)`;
+      document.getElementById("resumoFechadas").textContent = `${fechadasCount} aguardando caixa`;
+    }
+
+    function renderizarBalcao() {
+      const balcoes = comandasAtivas.filter(c => c.tipo === "balcao");
+      const card = document.getElementById("cardBalcaoAbertas");
+      const grid = document.getElementById("gridBalcao");
+
+      if (balcoes.length === 0) {
+        card.classList.add("hidden");
+        return;
+      }
+
+      card.classList.remove("hidden");
+      grid.innerHTML = balcoes.map(c => {
+        const total = calcularTotalComanda(c);
+        const classe = c.status === "fechada" ? "fechada" : "aberta";
+        const textoStatus = c.status === "fechada"
+          ? "Fechada - Aguardando Caixa"
+          : `Aberta (${formatarHora(c.aberta_em)})`;
+        return `
+          <button class="mesa-btn ${classe}" onclick="abrirModalComanda(${c.id})">
+            <span class="nome">${c.identificacao || "Balcão #" + c.id}</span>
+            <span class="status">${textoStatus}</span>
+            <span class="total">${formatarMoeda(total)}</span>
+          </button>
+        `;
+      }).join("");
+    }
+
+    async function abrirComandaMesa(mesaId) {
+      let comanda = comandasAtivas.find(c => c.tipo === "mesa" && c.mesa_id === mesaId);
+      if (!comanda) {
+        const mesa = mesas.find(m => m.id === mesaId);
+        const { data, error } = await db.from("comandas")
+          .insert({ mesa_id: mesaId, tipo: "mesa", identificacao: mesa ? mesa.nome : "", status: "aberta" })
+          .select()
+          .single();
+        if (error) return alert("Erro ao abrir mesa: " + error.message);
+        comandaAtualId = data.id;
+      } else {
+        comandaAtualId = comanda.id;
+      }
+      await carregarTela();
+      document.getElementById("modalComanda").classList.add("aberto");
+      renderizarCardapio();
+    }
+
+    async function abrirVendaBalcao() {
+      const nome = prompt("Identificação do cliente no balcão (opcional):") || "";
+      const { data, error } = await db.from("comandas")
+        .insert({ tipo: "balcao", identificacao: nome ? `Balcão - ${nome}` : "Venda Balcão", status: "aberta" })
+        .select()
+        .single();
+      if (error) return alert("Erro ao abrir venda balcão: " + error.message);
+
+      comandaAtualId = data.id;
+      await carregarTela();
+      document.getElementById("modalComanda").classList.add("aberto");
+      renderizarCardapio();
+    }
+
+    function abrirModalComanda(id) {
+      comandaAtualId = id;
+      const comanda = comandasAtivas.find(c => c.id === id);
+      if (!comanda) return;
+      renderizarComandaModal(comanda);
+      renderizarCardapio();
+      document.getElementById("modalComanda").classList.add("aberto");
+    }
+
+    function fecharModal() {
+      comandaAtualId = null;
+      document.getElementById("modalComanda").classList.remove("aberto");
+    }
+
+    function renderizarCardapio() {
+      const termo = (document.getElementById("buscaCardapio").value || "").toLowerCase();
+      const filtrados = cardapio.filter(i =>
+        i.nome.toLowerCase().includes(termo) ||
+        i.categoria.toLowerCase().includes(termo) ||
+        (i.unidade || "").toLowerCase().includes(termo)
+      );
+      document.getElementById("listaCardapio").innerHTML = filtrados.map(item => `
+        <button class="item-cardapio" onclick="adicionarItem(${item.id})">
+          <strong>${item.nome}</strong>
+          <small style="color:var(--muted); display:block;">${item.categoria} - ${item.unidade || "Unid"}</small>
+          <span>${formatarMoeda(item.preco)}</span>
+        </button>
+      `).join("");
+    }
+
+    async function adicionarItem(cardapioId) {
+      if (!comandaAtualId) return;
+      const comanda = comandasAtivas.find(c => c.id === comandaAtualId);
+      if (!comanda || comanda.status !== "aberta") {
+        return alert("Reabra o pedido primeiro para adicionar novos itens.");
+      }
+
+      const item = cardapio.find(i => i.id === cardapioId);
+      if (!item) return;
+
+      const enviarCozinha = document.getElementById("selEnviarCozinha").value === "true";
+      const observacao = document.getElementById("obsItem").value.trim();
+      const tituloMesa = comanda.identificacao || `Comanda #${comanda.id}`;
+
+      const { error } = await db.from("comanda_itens").insert({
+        comanda_id: comandaAtualId,
+        cardapio_id: item.id,
+        nome_item: item.nome,
+        unidade: item.unidade || "Unid",
+        preco_unitario: item.preco,
+        quantidade: 1,
+        observacao: observacao,
+        enviar_cozinha: enviarCozinha,
+        status_cozinha: enviarCozinha ? "pendente" : "direto"
+      });
+
+      if (error) return alert("Erro ao adicionar item: " + error.message);
+      document.getElementById("obsItem").value = "";
+      await carregarTela();
+
+      if (enviarCozinha && document.getElementById("chkAutoPrint").checked) {
+        imprimirCupomCozinha(tituloMesa, [{
+          quantidade: 1,
+          nome_item: item.nome,
+          unidade: item.unidade || "Unid",
+          observacao: observacao
+        }]);
+      }
+    }
+
+    async function cancelarItem(itemId) {
+      const { error } = await db.from("comanda_itens")
+        .update({ status_cozinha: "cancelado" })
+        .eq("id", itemId);
+      if (error) return alert("Erro ao cancelar item: " + error.message);
+      await carregarTela();
+    }
+
+    function renderizarComandaModal(comanda) {
+      const aberta = comanda.status === "aberta";
+      document.getElementById("tituloComanda").textContent = comanda.identificacao || `Comanda #${comanda.id}`;
+      document.getElementById("subtituloComanda").textContent =
+        (aberta ? "Aberta" : "Fechada - Aguardando Caixa") + ` (desde ${formatarHora(comanda.aberta_em)})`;
+
+      document.getElementById("avisoFechadoCaixa").classList.toggle("hidden", aberta);
+      document.getElementById("boxAdicionarItem").classList.toggle("hidden", !aberta);
+      document.getElementById("btnFecharPedido").classList.toggle("hidden", !aberta);
+      document.getElementById("btnReabrirPedido").classList.toggle("hidden", aberta);
+
+      const itens = (comanda.comanda_itens || []).sort((a, b) => a.id - b.id);
+      const total = calcularTotalComanda(comanda);
+      document.getElementById("totalComandaModal").textContent = formatarMoeda(total);
+
+      const temAtivos = itens.some(i => i.status_cozinha !== "cancelado");
+      document.getElementById("btnCancelarVazia").classList.toggle("hidden", temAtivos);
+
+      const tbody = document.getElementById("tabelaItensComanda");
+      if (itens.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="4" style="color:var(--muted);">Nenhum item lançado.</td></tr>`;
+      } else {
+        tbody.innerHTML = itens.map(i => {
+          const cancelado = i.status_cozinha === "cancelado";
+          let badge = `<span class="badge badge-cinza">Entrega direta</span>`;
+          if (i.status_cozinha === "pendente") badge = `<span class="badge badge-laranja">Na cozinha</span>`;
+          if (i.status_cozinha === "entregue") badge = `<span class="badge badge-verde">Entregue</span>`;
+          if (cancelado) badge = `<span class="badge badge-vermelho">Cancelado</span>`;
+
+          return `
+            <tr class="${cancelado ? "riscado" : ""}">
+              <td>
+                <strong>${i.nome_item}</strong> <small style="color:var(--muted);">(${i.unidade || "Unid"})</small>
+                ${i.observacao ? `<br><small style="color:#854d0e;">Obs: ${i.observacao}</small>` : ""}
+              </td>
+              <td>${badge}</td>
+              <td>${formatarMoeda(Number(i.preco_unitario) * Number(i.quantidade))}</td>
+              <td>
+                ${(aberta && !cancelado) ? `<button class="btn btn-vermelho btn-sm" onclick="cancelarItem(${i.id})">Cancelar</button>` : ""}
+              </td>
+            </tr>
+          `;
+        }).join("");
+      }
+    }
+
+    async function fecharPedidoParaCaixa() {
+      const comanda = comandasAtivas.find(c => c.id === comandaAtualId);
+      if (!comanda) return;
+      const total = calcularTotalComanda(comanda);
+      if (total <= 0) {
+        return alert("Adicione pelo menos um item antes de fechar o pedido para o Caixa, ou clique em Liberar Mesa.");
+      }
+
+      const { error } = await db.from("comandas")
+        .update({ status: "fechada" })
+        .eq("id", comandaAtualId);
+
+      if (error) return alert("Erro ao fechar pedido: " + error.message);
+      alert("Pedido fechado e enviado para o Caixa da Gestão!");
+      fecharModal();
+      await carregarTela();
+    }
+
+    async function reabrirPedido() {
+      if (!comandaAtualId) return;
+      const { error } = await db.from("comandas")
+        .update({ status: "aberta" })
+        .eq("id", comandaAtualId);
+      if (error) return alert("Erro ao reabrir pedido: " + error.message);
+      await carregarTela();
+    }
+
+    async function cancelarComandaVazia() {
+      if (!comandaAtualId) return;
+      const { error } = await db.from("comandas")
+        .update({ status: "paga", fechada_em: new Date().toISOString() })
+        .eq("id", comandaAtualId);
+      if (error) return alert("Erro ao liberar mesa: " + error.message);
+      fecharModal();
+      await carregarTela();
+    }
+
+    carregarPreferenciaImpressao();
+    carregarTela();
+    setInterval(carregarTela, 8000);
+  </script>
+</body>
+</html>
