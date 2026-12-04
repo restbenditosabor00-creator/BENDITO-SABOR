@@ -5,6 +5,37 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Bendito Sabor - Atendimento</title>
   <link rel="stylesheet" href="style.css">
+  <style>
+    .qtd-control {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .qtd-control button {
+      min-width: 34px;
+      height: 36px;
+      padding: 0 10px;
+      font-size: 1rem;
+      font-weight: 800;
+    }
+    .qtd-control input {
+      width: 64px;
+      text-align: center;
+      font-weight: 700;
+    }
+    .qtd-inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .qtd-inline button {
+      min-width: 28px;
+      height: 28px;
+      padding: 0 6px;
+      font-size: 0.9rem;
+      font-weight: 800;
+    }
+  </style>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
 </head>
@@ -30,10 +61,6 @@
       <div class="form-row" style="justify-content: space-between; align-items: center; margin-bottom:0;">
         <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
           <button class="btn btn-laranja" onclick="abrirVendaBalcao()">+ Venda Balcão</button>
-          <label style="display:flex; align-items:center; gap:6px; font-size:0.88rem; cursor:pointer; background:#f3f5f8; padding:8px 10px; border-radius:7px;">
-            <input type="checkbox" id="chkAutoPrint" onchange="salvarPreferenciaImpressao()">
-            Imprimir automático (RawBT)
-          </label>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <span id="resumoAbertas" class="badge badge-laranja">0 abertas</span>
@@ -67,7 +94,7 @@
           <small id="subtituloComanda" style="color:var(--muted);"></small>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button class="btn btn-laranja btn-sm" onclick="reimprimirCozinha()">Imprimir Cozinha</button>
+          <button class="btn btn-laranja btn-sm" onclick="imprimirCozinha()">Imprimir Cozinha</button>
           <button class="btn btn-claro btn-sm" onclick="fecharModal()">Voltar</button>
         </div>
       </div>
@@ -80,6 +107,14 @@
       <!-- Adicionar Item (visivel apenas quando comanda esta aberta) -->
       <div id="boxAdicionarItem" class="card" style="background:#f9fafb;">
         <div class="form-row">
+          <div class="field" style="flex:0 0 auto; min-width:155px;">
+            <label for="qtdItem">Quantidade</label>
+            <div class="qtd-control">
+              <button type="button" class="btn btn-claro" onclick="alterarQtdSelecao(-1)">-</button>
+              <input type="number" id="qtdItem" value="1" min="1" step="1">
+              <button type="button" class="btn btn-claro" onclick="alterarQtdSelecao(1)">+</button>
+            </div>
+          </div>
           <div class="field">
             <label for="selEnviarCozinha">Enviar para cozinha</label>
             <select id="selEnviarCozinha">
@@ -93,7 +128,7 @@
           </div>
         </div>
         <div class="field">
-          <label for="buscaCardapio">Toque no item para adicionar</label>
+          <label for="buscaCardapio">Escolha a quantidade acima e toque no item para adicionar</label>
           <input type="text" id="buscaCardapio" placeholder="Filtrar cardápio..." oninput="renderizarCardapio()">
         </div>
         <div id="listaCardapio" class="cardapio-grid"></div>
@@ -110,6 +145,7 @@
             <thead>
               <tr>
                 <th>Item</th>
+                <th>Qtd.</th>
                 <th>Status</th>
                 <th>Valor</th>
                 <th></th>
@@ -123,7 +159,7 @@
       <!-- Acoes de Fechar / Reabrir Pedido -->
       <div class="card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
         <span style="font-size:0.86rem; color:var(--muted);">
-          O pagamento e a liberação da mesa são feitos na aba Caixa da Gestão.
+          A impressão no RawBT acontece apenas quando você clicar em Imprimir Cozinha. O pagamento é feito no Caixa da Gestão.
         </span>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <button id="btnCancelarVazia" class="btn btn-claro hidden" onclick="cancelarComandaVazia()">Liberar Mesa (Sem Itens)</button>
@@ -141,18 +177,19 @@
     let comandaAtualId = null;
 
     // ============================================================
-    // INTEGRACAO DE IMPRESSAO TERMICA 58mm VIA RAWBT (ANDROID)
+    // CONTROLE DE QUANTIDADE ANTES DE ADICIONAR ITEM
     // ============================================================
-    function carregarPreferenciaImpressao() {
-      const salvo = localStorage.getItem("rawbt_auto_print");
-      document.getElementById("chkAutoPrint").checked = salvo === null ? true : salvo === "true";
+    function alterarQtdSelecao(delta) {
+      const input = document.getElementById("qtdItem");
+      const atual = parseInt(input.value, 10) || 1;
+      const novo = Math.max(1, atual + delta);
+      input.value = novo;
     }
 
-    function salvarPreferenciaImpressao() {
-      const ativo = document.getElementById("chkAutoPrint").checked;
-      localStorage.setItem("rawbt_auto_print", String(ativo));
-    }
-
+    // ============================================================
+    // INTEGRACAO DE IMPRESSAO TERMICA 58mm VIA RAWBT (ANDROID)
+    // Dispara apenas ao clicar no botao Imprimir Cozinha
+    // ============================================================
     function limparTextoImpressora(texto) {
       return (texto || "")
         .normalize("NFD")
@@ -207,14 +244,14 @@
       enviarParaRawBT(linhas);
     }
 
-    function reimprimirCozinha() {
+    function imprimirCozinha() {
       const comanda = comandasAtivas.find(c => c.id === comandaAtualId);
       if (!comanda) return;
       const itens = (comanda.comanda_itens || []).filter(
         i => i.enviar_cozinha && i.status_cozinha !== "cancelado"
       );
       if (itens.length === 0) {
-        return alert("Esta comanda não tem itens ativos enviados para a cozinha.");
+        return alert("Esta comanda não tem itens ativos marcados para a cozinha.");
       }
       imprimirCupomCozinha(comanda.identificacao || `Comanda #${comanda.id}`, itens);
     }
@@ -246,7 +283,6 @@
         if (aindaAtiva) {
           renderizarComandaModal(aindaAtiva);
         } else {
-          // Foi paga no Caixa da Gestao, fecha modal e libera mesa
           fecharModal();
         }
       }
@@ -342,6 +378,7 @@
       } else {
         comandaAtualId = comanda.id;
       }
+      document.getElementById("qtdItem").value = 1;
       await carregarTela();
       document.getElementById("modalComanda").classList.add("aberto");
       renderizarCardapio();
@@ -356,6 +393,7 @@
       if (error) return alert("Erro ao abrir venda balcão: " + error.message);
 
       comandaAtualId = data.id;
+      document.getElementById("qtdItem").value = 1;
       await carregarTela();
       document.getElementById("modalComanda").classList.add("aberto");
       renderizarCardapio();
@@ -365,6 +403,7 @@
       comandaAtualId = id;
       const comanda = comandasAtivas.find(c => c.id === id);
       if (!comanda) return;
+      document.getElementById("qtdItem").value = 1;
       renderizarComandaModal(comanda);
       renderizarCardapio();
       document.getElementById("modalComanda").classList.add("aberto");
@@ -401,9 +440,10 @@
       const item = cardapio.find(i => i.id === cardapioId);
       if (!item) return;
 
+      const qtdInput = document.getElementById("qtdItem");
+      const quantidade = Math.max(1, parseInt(qtdInput.value, 10) || 1);
       const enviarCozinha = document.getElementById("selEnviarCozinha").value === "true";
       const observacao = document.getElementById("obsItem").value.trim();
-      const tituloMesa = comanda.identificacao || `Comanda #${comanda.id}`;
 
       const { error } = await db.from("comanda_itens").insert({
         comanda_id: comandaAtualId,
@@ -411,24 +451,27 @@
         nome_item: item.nome,
         unidade: item.unidade || "Unid",
         preco_unitario: item.preco,
-        quantidade: 1,
+        quantidade: quantidade,
         observacao: observacao,
         enviar_cozinha: enviarCozinha,
         status_cozinha: enviarCozinha ? "pendente" : "direto"
       });
 
       if (error) return alert("Erro ao adicionar item: " + error.message);
+
+      // Volta quantidade para 1 e limpa observacao para o proximo item
+      qtdInput.value = 1;
       document.getElementById("obsItem").value = "";
       await carregarTela();
+    }
 
-      if (enviarCozinha && document.getElementById("chkAutoPrint").checked) {
-        imprimirCupomCozinha(tituloMesa, [{
-          quantidade: 1,
-          nome_item: item.nome,
-          unidade: item.unidade || "Unid",
-          observacao: observacao
-        }]);
-      }
+    async function alterarQtdItemComanda(itemId, novaQtd) {
+      if (novaQtd < 1) return;
+      const { error } = await db.from("comanda_itens")
+        .update({ quantidade: novaQtd })
+        .eq("id", itemId);
+      if (error) return alert("Erro ao atualizar quantidade: " + error.message);
+      await carregarTela();
     }
 
     async function cancelarItem(itemId) {
@@ -459,14 +502,23 @@
 
       const tbody = document.getElementById("tabelaItensComanda");
       if (itens.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="4" style="color:var(--muted);">Nenhum item lançado.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="5" style="color:var(--muted);">Nenhum item lançado.</td></tr>`;
       } else {
         tbody.innerHTML = itens.map(i => {
           const cancelado = i.status_cozinha === "cancelado";
+          const qtd = Number(i.quantidade || 1);
           let badge = `<span class="badge badge-cinza">Entrega direta</span>`;
           if (i.status_cozinha === "pendente") badge = `<span class="badge badge-laranja">Na cozinha</span>`;
           if (i.status_cozinha === "entregue") badge = `<span class="badge badge-verde">Entregue</span>`;
           if (cancelado) badge = `<span class="badge badge-vermelho">Cancelado</span>`;
+
+          const controleQtd = (aberta && !cancelado)
+            ? `<div class="qtd-inline">
+                 <button class="btn btn-claro" onclick="alterarQtdItemComanda(${i.id}, ${qtd - 1})" ${qtd <= 1 ? "disabled" : ""}>-</button>
+                 <strong>${qtd}</strong>
+                 <button class="btn btn-claro" onclick="alterarQtdItemComanda(${i.id}, ${qtd + 1})">+</button>
+               </div>`
+            : `<strong>${qtd}</strong>`;
 
           return `
             <tr class="${cancelado ? "riscado" : ""}">
@@ -474,8 +526,9 @@
                 <strong>${i.nome_item}</strong> <small style="color:var(--muted);">(${i.unidade || "Unid"})</small>
                 ${i.observacao ? `<br><small style="color:#854d0e;">Obs: ${i.observacao}</small>` : ""}
               </td>
+              <td>${controleQtd}</td>
               <td>${badge}</td>
-              <td>${formatarMoeda(Number(i.preco_unitario) * Number(i.quantidade))}</td>
+              <td>${formatarMoeda(Number(i.preco_unitario) * qtd)}</td>
               <td>
                 ${(aberta && !cancelado) ? `<button class="btn btn-vermelho btn-sm" onclick="cancelarItem(${i.id})">Cancelar</button>` : ""}
               </td>
@@ -522,7 +575,6 @@
       await carregarTela();
     }
 
-    carregarPreferenciaImpressao();
     carregarTela();
     setInterval(carregarTela, 8000);
   </script>
