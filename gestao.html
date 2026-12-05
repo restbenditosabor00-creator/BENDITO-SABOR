@@ -88,6 +88,35 @@
         </p>
         <div id="gridCaixaAbertos" class="grid-mesas"></div>
       </div>
+
+      <div class="card">
+        <div class="form-row" style="justify-content:space-between; align-items:end; margin-bottom:12px;">
+          <div>
+            <h2 style="margin:0 0 4px;">Vendas Finalizadas (Estornar e Corrigir Pagamento)</h2>
+            <p style="font-size:0.84rem; color:var(--muted); margin:0;">
+              Lançou a forma de pagamento errada? Clique em Corrigir Pagamento para estornar e lançar novamente direto aqui no Caixa, sem mexer nas mesas do Atendimento.
+            </p>
+          </div>
+          <div class="field" style="max-width:190px; flex:0 0 auto;">
+            <label for="filtroCaixaPagas">Data das vendas</label>
+            <input type="date" id="filtroCaixaPagas" onchange="carregarCaixa()">
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Hora</th>
+                <th>Mesa / Balcão</th>
+                <th>Total</th>
+                <th>Forma(s) de Pagamento</th>
+                <th>Ação</th>
+              </tr>
+            </thead>
+            <tbody id="tabelaVendasFinalizadas"></tbody>
+          </table>
+        </div>
+      </div>
     </section>
 
     <!-- ============================================================ -->
@@ -701,6 +730,7 @@
       const mesAnterior = `${mesAntDate.getFullYear()}-${String(mesAntDate.getMonth() + 1).padStart(2, "0")}`;
 
       document.getElementById("filtroDia").value = hoje;
+      document.getElementById("filtroCaixaPagas").value = hoje;
       document.getElementById("despData").value = hoje;
       document.getElementById("filtroMes").value = mesAtual;
       document.getElementById("perDataIni").value = `${mesAtual}-01`;
@@ -732,17 +762,27 @@
     }
 
     // ============================================================
-    // 1. CAIXA (RECEBIMENTO DOS PEDIDOS FECHADOS)
+    // 1. CAIXA (RECEBIMENTO DOS PEDIDOS FECHADOS E ESTORNO)
     // ============================================================
     async function carregarCaixa() {
-      const { data } = await db
-        .from("comandas")
-        .select("*, comanda_itens(*), pagamentos(*)")
-        .in("status", ["fechada", "aberta"])
-        .order("aberta_em");
+      const dataPagas = document.getElementById("filtroCaixaPagas")?.value || hojeISO();
+      const { inicio, fim } = intervaloDiaISO(dataPagas);
 
-      comandasCaixa = data || [];
-      const fechadas = comandasCaixa.filter(c => c.status === "fechada");
+      const [resAtivas, resPagas] = await Promise.all([
+        db.from("comandas")
+          .select("*, comanda_itens(*), pagamentos(*)")
+          .in("status", ["fechada", "aberta", "corrigindo"])
+          .order("aberta_em"),
+        db.from("comandas")
+          .select("*, comanda_itens(*), pagamentos(*)")
+          .eq("status", "paga")
+          .gte("fechada_em", inicio)
+          .lte("fechada_em", fim)
+          .order("fechada_em", { ascending: false })
+      ]);
+
+      comandasCaixa = resAtivas.data || [];
+      const fechadas = comandasCaixa.filter(c => c.status === "fechada" || c.status === "corrigindo");
       const abertas = comandasCaixa.filter(c => c.status === "aberta");
 
       const gridF = document.getElementById("gridCaixaFechados");
@@ -752,10 +792,11 @@
             const total = calcularTotalComanda(c);
             const pago = (c.pagamentos || []).reduce((a, p) => a + Number(p.valor_aplicado), 0);
             const falta = Math.max(0, total - pago);
+            const rotuloStatus = c.status === "corrigindo" ? "Corrigindo Pagamento" : "Pronto p/ Receber";
             return `
               <button class="mesa-btn fechada" onclick="abrirModalCaixa(${c.id})">
                 <span class="nome">${c.identificacao || "Comanda #" + c.id}</span>
-                <span class="status">Pronto p/ Receber</span>
+                <span class="status">${rotuloStatus}</span>
                 <span class="total">Falta: ${formatarMoeda(falta)}</span>
               </button>
             `;
@@ -775,11 +816,58 @@
             `;
           }).join("");
 
+      // Lista de vendas finalizadas do dia com botao de estorno / correcao
+      const pagas = (resPagas.data || []).filter(c =>
+        calcularTotalComanda(c) > 0 || (c.pagamentos || []).length > 0
+      );
+      const tbodyFin = document.getElementById("tabelaVendasFinalizadas");
+      if (tbodyFin) {
+        tbodyFin.innerHTML = pagas.length === 0
+          ? `<tr><td colspan="5" style="color:var(--muted);">Nenhuma venda finalizada nesta data.</td></tr>`
+          : pagas.map(c => {
+              const total = calcularTotalComanda(c);
+              const resumoFormas = (c.pagamentos || []).length > 0
+                ? c.pagamentos.map(p => `<span class="badge badge-cinza" style="margin:2px;">${p.forma_pagamento}: ${formatarMoeda(p.valor_aplicado)}</span>`).join(" ")
+                : `<span style="color:var(--muted);">Sem pagamento</span>`;
+              return `
+                <tr>
+                  <td>${formatarHora(c.fechada_em)}</td>
+                  <td><strong>${c.identificacao || "Comanda #" + c.id}</strong></td>
+                  <td><strong>${formatarMoeda(total)}</strong></td>
+                  <td>${resumoFormas}</td>
+                  <td>
+                    <button class="btn btn-laranja btn-sm" onclick="estornarPagamentoVenda(${c.id})">Corrigir Pagamento</button>
+                  </td>
+                </tr>
+              `;
+            }).join("");
+      }
+
       if (caixaComandaAtualId) {
         const atual = comandasCaixa.find(c => c.id === caixaComandaAtualId);
         if (atual) renderizarModalCaixa(atual);
         else fecharModalCaixa();
       }
+    }
+
+    async function estornarPagamentoVenda(id) {
+      const ok = confirm(
+        "Estornar o pagamento desta venda para lançar novamente com as formas corretas?\n\n" +
+        "Os pagamentos anteriores desta comanda serão removidos e a tela de recebimento abrirá aqui no Caixa (sem reabrir a mesa no Atendimento)."
+      );
+      if (!ok) return;
+
+      const { error: errDel } = await db.from("pagamentos").delete().eq("comanda_id", id);
+      if (errDel) return alert("Erro ao estornar pagamentos: " + errDel.message);
+
+      // Usa status 'corrigindo' para nao interferir nas mesas do Atendimento e preserva fechada_em original
+      const { error: errUpd } = await db.from("comandas")
+        .update({ status: "corrigindo" })
+        .eq("id", id);
+      if (errUpd) return alert("Erro ao reabrir venda no Caixa: " + errUpd.message);
+
+      await carregarCaixa();
+      abrirModalCaixa(id);
     }
 
     function abrirModalCaixa(id) {
@@ -797,9 +885,11 @@
 
     function renderizarModalCaixa(comanda) {
       document.getElementById("caixaTitulo").textContent = comanda.identificacao || `Comanda #${comanda.id}`;
+      let statusTxt = "Comanda ainda aberta";
+      if (comanda.status === "fechada") statusTxt = "Pedido fechado pelo atendimento";
+      if (comanda.status === "corrigindo") statusTxt = "Estornada para correção de pagamento (mantém data original)";
       document.getElementById("caixaSubtitulo").textContent =
-        (comanda.status === "fechada" ? "Pedido fechado pelo atendimento" : "Comanda ainda aberta") +
-        ` - Aberta às ${formatarHora(comanda.aberta_em)}`;
+        `${statusTxt} - Aberta às ${formatarHora(comanda.aberta_em)}`;
 
       const itens = (comanda.comanda_itens || []).sort((a, b) => a.id - b.id);
       document.getElementById("caixaTabelaItens").innerHTML = itens.length === 0
@@ -856,6 +946,7 @@
 
     async function registrarPagamentoCaixa() {
       if (!caixaComandaAtualId) return;
+      const comanda = comandasCaixa.find(c => c.id === caixaComandaAtualId);
       const falta = Math.max(0, Number((totalAtualComanda - totalPagoAtual).toFixed(2)));
       if (falta <= 0) return alert("Não há valor pendente nesta comanda.");
 
@@ -875,12 +966,18 @@
         }
       }
 
+      const ehCorrecao = comanda && comanda.status === "corrigindo";
+      const dataPagamento = (ehCorrecao && comanda.fechada_em)
+        ? comanda.fechada_em
+        : new Date().toISOString();
+
       const { error } = await db.from("pagamentos").insert({
         comanda_id: caixaComandaAtualId,
         forma_pagamento: forma,
         valor_aplicado: valorAplicado,
         valor_recebido: valorRecebido,
-        troco: troco
+        troco: troco,
+        pago_em: dataPagamento
       });
 
       if (error) return alert("Erro ao registrar pagamento: " + error.message);
@@ -888,10 +985,14 @@
       const novoPago = Number((totalPagoAtual + valorAplicado).toFixed(2));
       if (novoPago >= Number(totalAtualComanda.toFixed(2))) {
         await db.from("comandas")
-          .update({ status: "paga", fechada_em: new Date().toISOString() })
+          .update({ status: "paga", fechada_em: dataPagamento })
           .eq("id", caixaComandaAtualId);
 
-        if (troco > 0) {
+        if (ehCorrecao) {
+          alert(troco > 0
+            ? `Pagamento corrigido com sucesso! Troco: ${formatarMoeda(troco)}`
+            : "Pagamento corrigido com sucesso!");
+        } else if (troco > 0) {
           alert(`Pagamento concluído! Mesa liberada no Atendimento. Troco: ${formatarMoeda(troco)}`);
         } else {
           alert("Pagamento concluído! Mesa liberada e zerada no Atendimento.");
