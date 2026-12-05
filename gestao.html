@@ -116,13 +116,23 @@
 
         <p id="diaInfoComandas" style="color:var(--muted); margin-bottom:14px; font-size:0.9rem;"></p>
 
-        <h2>Detalhe por Forma de Pagamento (Dia)</h2>
-        <div class="table-wrap">
+        <h2>Recebimentos por Forma de Pagamento (Dia)</h2>
+        <div class="table-wrap" style="margin-bottom:18px;">
           <table>
             <thead>
               <tr><th>Forma de Pagamento</th><th>Qtd. Lançamentos</th><th>Total</th></tr>
             </thead>
             <tbody id="tabelaPagamentosDia"></tbody>
+          </table>
+        </div>
+
+        <h2>Despesas por Forma de Pagamento (Dia)</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Forma de Pagamento</th><th>Qtd. Lançamentos</th><th>Total</th></tr>
+            </thead>
+            <tbody id="tabelaDespesasFormaDia"></tbody>
           </table>
         </div>
       </div>
@@ -262,6 +272,16 @@
         </div>
 
         <div class="card no-print">
+          <h2>Despesas por Forma de Pagamento (Mês)</h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Forma de Pagamento</th><th>Total</th><th>Percentual</th></tr></thead>
+              <tbody id="tabelaDespesasFormaMes"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card no-print">
           <h2>Itens Mais Vendidos (Mês)</h2>
           <div class="table-wrap">
             <table>
@@ -318,6 +338,14 @@
             <table>
               <thead><tr><th>Categoria</th><th>Total</th><th>Percentual</th></tr></thead>
               <tbody id="perTabelaCats"></tbody>
+            </table>
+          </div>
+
+          <h3>Despesas por Forma de Pagamento no Período</h3>
+          <div class="table-wrap" style="margin-bottom:16px;">
+            <table>
+              <thead><tr><th>Forma de Pagamento</th><th>Total</th><th>Percentual</th></tr></thead>
+              <tbody id="perTabelaDespFormas"></tbody>
             </table>
           </div>
 
@@ -380,7 +408,7 @@
           </div>
 
           <h3>Comparativo de Despesas por Categoria</h3>
-          <div class="table-wrap">
+          <div class="table-wrap" style="margin-bottom:18px;">
             <table>
               <thead>
                 <tr>
@@ -391,6 +419,21 @@
                 </tr>
               </thead>
               <tbody id="tabelaCompCats"></tbody>
+            </table>
+          </div>
+
+          <h3>Comparativo de Despesas por Forma de Pagamento</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Forma de Pagamento</th>
+                  <th id="thDespFormaA">Mês A</th>
+                  <th id="thDespFormaB">Mês B</th>
+                  <th>Diferença</th>
+                </tr>
+              </thead>
+              <tbody id="tabelaCompDespFormas"></tbody>
             </table>
           </div>
         </div>
@@ -417,6 +460,10 @@
             <select id="despCategoria"></select>
           </div>
           <div class="field">
+            <label for="despFormaPagamento">Forma de Pagamento</label>
+            <select id="despFormaPagamento"></select>
+          </div>
+          <div class="field">
             <label for="despValor">Valor (R$)</label>
             <input type="number" id="despValor" step="0.01" min="0.01">
           </div>
@@ -428,7 +475,7 @@
         <h2>Lista de Despesas</h2>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Data</th><th>Descrição</th><th>Categoria</th><th>Valor</th><th></th></tr></thead>
+            <thead><tr><th>Data</th><th>Descrição</th><th>Categoria</th><th>Forma de Pagamento</th><th>Valor</th><th></th></tr></thead>
             <tbody id="tabelaListaDespesas"></tbody>
           </table>
         </div>
@@ -577,6 +624,15 @@
     let totalPagoAtual = 0;
     let cardapioListaGestao = [];
     let itemEditandoId = null;
+    const FORMAS_PAGAMENTO_DESPESA = [
+      "Dinheiro",
+      "Pix",
+      "Débito",
+      "Crédito",
+      "Boleto",
+      "Transferência",
+      "Outros"
+    ];
 
     // ============================================================
     // LOGIN E NAVEGACAO
@@ -654,6 +710,9 @@
 
       document.getElementById("formaPagamento").innerHTML =
         FORMAS_PAGAMENTO.map(f => `<option value="${f}">${f}</option>`).join("");
+
+      document.getElementById("despFormaPagamento").innerHTML =
+        FORMAS_PAGAMENTO_DESPESA.map(f => `<option value="${f}">${f}</option>`).join("");
 
       document.getElementById("cadItemUnidade").innerHTML =
         UNIDADES_CARDAPIO.map(u => `<option value="${u}">${u}</option>`).join("");
@@ -907,6 +966,23 @@
           <td><strong>${formatarMoeda(info.total)}</strong></td>
         </tr>
       `).join("");
+
+      const despPorFormaDia = {};
+      FORMAS_PAGAMENTO_DESPESA.forEach(f => despPorFormaDia[f] = { qtd: 0, total: 0 });
+      despesas.forEach(d => {
+        const f = d.forma_pagamento || "Não informada";
+        if (!despPorFormaDia[f]) despPorFormaDia[f] = { qtd: 0, total: 0 };
+        despPorFormaDia[f].qtd++;
+        despPorFormaDia[f].total += Number(d.valor || 0);
+      });
+
+      document.getElementById("tabelaDespesasFormaDia").innerHTML = Object.entries(despPorFormaDia).map(([forma, info]) => `
+        <tr>
+          <td>${forma}</td>
+          <td>${info.qtd}</td>
+          <td><strong>${formatarMoeda(info.total)}</strong></td>
+        </tr>
+      `).join("");
     }
 
     // ============================================================
@@ -1046,12 +1122,22 @@
         f.margem = f.ent > 0 ? (f.res / f.ent) * 100 : (f.sai > 0 ? -100 : 0);
       });
 
-      // Categorias de despesa e ranking de produtos
+      // Categorias e formas de pagamento de despesa + ranking de produtos
       const porCat = {};
-      despMes.forEach(d => porCat[d.categoria] = (porCat[d.categoria] || 0) + Number(d.valor || 0));
+      const despPorFormaMes = {};
+      despMes.forEach(d => {
+        const v = Number(d.valor || 0);
+        porCat[d.categoria] = (porCat[d.categoria] || 0) + v;
+        const fp = d.forma_pagamento || "Não informada";
+        despPorFormaMes[fp] = (despPorFormaMes[fp] || 0) + v;
+      });
       const linhasCat = Object.entries(porCat).sort((a, b) => b[1] - a[1]);
+      const linhasDespForma = Object.entries(despPorFormaMes).sort((a, b) => b[1] - a[1]);
       const catLider = linhasCat.length > 0
         ? { nome: linhasCat[0][0], valor: linhasCat[0][1], pct: saiuMes > 0 ? (linhasCat[0][1] / saiuMes) * 100 : 0 }
+        : null;
+      const despFormaLider = linhasDespForma.length > 0
+        ? { nome: linhasDespForma[0][0], valor: linhasDespForma[0][1], pct: saiuMes > 0 ? (linhasDespForma[0][1] / saiuMes) * 100 : 0 }
         : null;
 
       const ranking = {};
@@ -1219,6 +1305,9 @@
         if (catLider) {
           indicadores.push(`<li>Maior categoria de despesa: <strong>${catLider.nome}</strong> com ${formatarMoeda(catLider.valor)} (${formatarPct(catLider.pct)} das saídas).</li>`);
         }
+        if (despFormaLider) {
+          indicadores.push(`<li>Principal forma de pagamento das despesas: <strong>${despFormaLider.nome}</strong> com ${formatarMoeda(despFormaLider.valor)} (${formatarPct(despFormaLider.pct)} das saídas).</li>`);
+        }
         document.getElementById("relIndicadores").innerHTML = indicadores.join("");
 
         // 4. Pontos de atencao (somente desvios e achados reais)
@@ -1333,6 +1422,12 @@
             <tr><td>${cat}</td><td>${formatarMoeda(total)}</td><td>${saiuMes > 0 ? formatarPct((total / saiuMes) * 100) : "0,00%"}</td></tr>
           `).join("");
 
+      document.getElementById("tabelaDespesasFormaMes").innerHTML = linhasDespForma.length === 0
+        ? `<tr><td colspan="3" style="color:var(--muted);">Sem despesas neste mês.</td></tr>`
+        : linhasDespForma.map(([forma, total]) => `
+            <tr><td>${forma}</td><td><strong>${formatarMoeda(total)}</strong></td><td>${saiuMes > 0 ? formatarPct((total / saiuMes) * 100) : "0,00%"}</td></tr>
+          `).join("");
+
       document.getElementById("tabelaMaisVendidos").innerHTML = listaRank.length === 0
         ? `<tr><td colspan="4" style="color:var(--muted);">Sem vendas neste mês.</td></tr>`
         : listaRank.map(r => `
@@ -1389,6 +1484,7 @@
 
       let saiu = 0;
       const porCat = {};
+      const despPorForma = {};
       desps.forEach(d => {
         const val = Number(d.valor || 0);
         const mesKey = d.data.slice(0, 7);
@@ -1396,6 +1492,8 @@
         saiu += val;
         porMes[mesKey].sai += val;
         porCat[d.categoria] = (porCat[d.categoria] || 0) + val;
+        const fp = d.forma_pagamento || "Não informada";
+        despPorForma[fp] = (despPorForma[fp] || 0) + val;
       });
 
       const res = entrou - saiu;
@@ -1428,6 +1526,13 @@
         ? `<tr><td colspan="3" style="color:var(--muted);">Sem despesas no período.</td></tr>`
         : catsOrd.map(([c, v]) => `
             <tr><td>${c}</td><td>${formatarMoeda(v)}</td><td>${saiu > 0 ? formatarPct((v / saiu) * 100) : "0,00%"}</td></tr>
+          `).join("");
+
+      const despFormasOrd = Object.entries(despPorForma).sort((a, b) => b[1] - a[1]);
+      document.getElementById("perTabelaDespFormas").innerHTML = despFormasOrd.length === 0
+        ? `<tr><td colspan="3" style="color:var(--muted);">Sem despesas no período.</td></tr>`
+        : despFormasOrd.map(([f, v]) => `
+            <tr><td>${f}</td><td><strong>${formatarMoeda(v)}</strong></td><td>${saiu > 0 ? formatarPct((v / saiu) * 100) : "0,00%"}</td></tr>
           `).join("");
 
       const rank = {};
@@ -1471,10 +1576,13 @@
 
       let sai = 0;
       const cats = {};
+      const despFormas = {};
       (resDesp.data || []).forEach(d => {
         const v = Number(d.valor || 0);
         sai += v;
         cats[d.categoria] = (cats[d.categoria] || 0) + v;
+        const fp = d.forma_pagamento || "Não informada";
+        despFormas[fp] = (despFormas[fp] || 0) + v;
       });
 
       const comandas = (resCom.data || []).length;
@@ -1482,7 +1590,7 @@
       const margem = ent > 0 ? (res / ent) * 100 : 0;
       const ticket = comandas > 0 ? ent / comandas : 0;
 
-      return { ent, sai, res, margem, doacao, comandas, ticket, formas, cats };
+      return { ent, sai, res, margem, doacao, comandas, ticket, formas, cats, despFormas };
     }
 
     async function carregarComparativo() {
@@ -1500,6 +1608,8 @@
       document.getElementById("thFormasB").textContent = lblB;
       document.getElementById("thCatA").textContent = lblA;
       document.getElementById("thCatB").textContent = lblB;
+      document.getElementById("thDespFormaA").textContent = lblA;
+      document.getElementById("thDespFormaB").textContent = lblB;
 
       function linhaComp(titulo, va, vb, tipo, inverterCor) {
         const diff = vb - va;
@@ -1545,6 +1655,16 @@
             const diff = vb - va;
             return `<tr><td>${c}</td><td>${formatarMoeda(va)}</td><td>${formatarMoeda(vb)}</td><td class="${diff <= 0 ? "positivo" : "negativo"}">${diff > 0 ? "+" : ""}${formatarMoeda(diff)}</td></tr>`;
           }).join("");
+
+      const todasDespFormas = Array.from(new Set([...Object.keys(a.despFormas), ...Object.keys(b.despFormas)])).sort();
+      document.getElementById("tabelaCompDespFormas").innerHTML = todasDespFormas.length === 0
+        ? `<tr><td colspan="4" style="color:var(--muted);">Sem despesas nos meses comparados.</td></tr>`
+        : todasDespFormas.map(f => {
+            const va = a.despFormas[f] || 0;
+            const vb = b.despFormas[f] || 0;
+            const diff = vb - va;
+            return `<tr><td>${f}</td><td>${formatarMoeda(va)}</td><td>${formatarMoeda(vb)}</td><td class="${diff <= 0 ? "positivo" : "negativo"}">${diff > 0 ? "+" : ""}${formatarMoeda(diff)}</td></tr>`;
+          }).join("");
     }
 
     // ============================================================
@@ -1566,12 +1686,13 @@
 
       const lista = resDesp.data || [];
       document.getElementById("tabelaListaDespesas").innerHTML = lista.length === 0
-        ? `<tr><td colspan="5" style="color:var(--muted);">Nenhuma despesa lançada.</td></tr>`
+        ? `<tr><td colspan="6" style="color:var(--muted);">Nenhuma despesa lançada.</td></tr>`
         : lista.map(d => `
             <tr>
               <td>${formatarDataBR(d.data)}</td>
               <td>${d.descricao}</td>
               <td>${d.categoria}</td>
+              <td><span class="badge badge-cinza">${d.forma_pagamento || "Não informada"}</span></td>
               <td><strong>${formatarMoeda(d.valor)}</strong></td>
               <td><button class="btn btn-vermelho btn-sm" onclick="excluirDespesa(${d.id})">Excluir</button></td>
             </tr>
@@ -1582,11 +1703,12 @@
       const data = document.getElementById("despData").value;
       const descricao = document.getElementById("despDescricao").value.trim();
       const categoria = document.getElementById("despCategoria").value;
+      const forma_pagamento = document.getElementById("despFormaPagamento").value || "Dinheiro";
       const valor = Number(document.getElementById("despValor").value || 0);
 
       if (!data || !descricao || valor <= 0) return alert("Preencha data, descrição e valor válido.");
 
-      const { error } = await db.from("despesas").insert({ data, descricao, categoria, valor });
+      const { error } = await db.from("despesas").insert({ data, descricao, categoria, forma_pagamento, valor });
       if (error) return alert("Erro ao lançar despesa: " + error.message);
 
       document.getElementById("despDescricao").value = "";
@@ -1829,6 +1951,7 @@
         "Mês": d.data.slice(5, 7) + "/" + d.data.slice(0, 4),
         "Descrição": d.descricao,
         "Categoria": d.categoria,
+        "Forma de Pagamento": d.forma_pagamento || "Não informada",
         "Valor (R$)": Number(d.valor || 0)
       }));
 
