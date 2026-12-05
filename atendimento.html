@@ -208,7 +208,8 @@
           bytes.push(textoLimpo.charCodeAt(i));
         }
       });
-      bytes.push(0x1B, 0x21, 0x00, 0x0A, 0x0A, 0x0A, 0x0A);
+      // Avanca apenas 1 linha extra no final para diminuir o espaco entre um pedido e outro
+      bytes.push(0x1B, 0x21, 0x00, 0x0A);
 
       let binario = "";
       for (let i = 0; i < bytes.length; i++) {
@@ -236,10 +237,10 @@
         const unidTxt = item.unidade ? ` (${item.unidade})` : "";
         linhas.push({ texto: `${item.quantidade}x ${item.nome_item}${unidTxt}`, align: 0, style: 0x18 });
         if (item.observacao) {
-          linhas.push({ texto: `OBS: ${item.observacao}`, align: 0, style: 0x08 });
+          linhas.push({ texto: `  OBS: ${item.observacao}`, align: 0, style: 0x08 });
         }
-        linhas.push({ texto: "--------------------------------", align: 0, style: 0x00 });
       });
+      linhas.push({ texto: "--------------------------------", align: 0, style: 0x00 });
 
       enviarParaRawBT(linhas);
     }
