@@ -19,6 +19,37 @@
         padding: 0 !important;
       }
     }
+    /* Banner de notificacao de novidades na Gestao */
+    .notificacao-novidades {
+      background: var(--amarelo-claro);
+      border: 2px solid var(--amarelo);
+      border-left: 6px solid var(--vermelho);
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 16px;
+      box-shadow: 0 2px 6px rgba(45, 49, 54, 0.06);
+    }
+    .notificacao-topo {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+    .notificacao-topo strong {
+      color: var(--vermelho);
+      font-size: 1rem;
+    }
+    .notificacao-novidades ul {
+      padding-left: 20px;
+      margin: 0;
+      font-size: 0.9rem;
+      color: var(--grafite);
+    }
+    .notificacao-novidades li {
+      margin-bottom: 4px;
+    }
   </style>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
@@ -61,6 +92,20 @@
 
   <!-- CONTEUDO DA GESTAO -->
   <main id="telaGestao" class="container hidden">
+    <!-- NOTIFICACAO DE MELHORIAS (EM BREVE) -->
+    <div id="boxNotificacaoGestao" class="notificacao-novidades no-print hidden">
+      <div class="notificacao-topo">
+        <strong>Em breve no sistema</strong>
+        <button class="btn btn-sm btn-claro" onclick="fecharNotificacaoGestao()">Entendi</button>
+      </div>
+      <ul>
+        <li><strong>Importação de vendas do Delivery:</strong> lançamento diário da quantidade de vendas e valores por forma de pagamento para entrar no ticket médio e nos relatórios.</li>
+        <li><strong>Cardápio Digital com QR Code:</strong> cadastro de fotos, sabores e aviso de itens em falta para consulta dos clientes na mesa.</li>
+		<li><strong>Controle de vendas a Prazo:</strong> lançamentos, acompanhamento e controle das vendas á prazo.</li>
+		<li><strong>APP DELIVERY:</strong> uma nova forma de vender, vem ai!</li>
+      </ul>
+    </div>
+
     <div class="tabs no-print">
       <button class="tab-btn ativo" onclick="abrirAba('abaCaixa', this)">Caixa (Recebimentos)</button>
       <button class="tab-btn" onclick="abrirAba('abaDiario', this)">Fechamento Diário</button>
@@ -748,11 +793,28 @@
         UNIDADES_CARDAPIO.map(u => `<option value="${u}">${u}</option>`).join("");
 
       carregarCaixa();
+      verificarNotificacaoGestao();
       setInterval(() => {
         if (!document.getElementById("abaCaixa").classList.contains("hidden")) {
           carregarCaixa();
         }
       }, 10000);
+    }
+
+    // Controle da notificacao de novidades
+    // Sempre que atualizar o aviso, troque "v1" para "v2", "v3"... para reaparecer para todos
+    const VERSAO_NOTIFICACAO = "v1";
+
+    function verificarNotificacaoGestao() {
+      const jaViu = localStorage.getItem("notif_gestao_lida");
+      if (jaViu !== VERSAO_NOTIFICACAO) {
+        document.getElementById("boxNotificacaoGestao").classList.remove("hidden");
+      }
+    }
+
+    function fecharNotificacaoGestao() {
+      localStorage.setItem("notif_gestao_lida", VERSAO_NOTIFICACAO);
+      document.getElementById("boxNotificacaoGestao").classList.add("hidden");
     }
 
     function calcularTotalComanda(comanda) {
