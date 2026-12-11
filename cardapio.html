@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+  <title>Bendito Sabor - Cardápio Digital</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    body {
+      background: #fffdf5;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .menu-header {
+      background: var(--vermelho);
+      color: var(--branco);
+      border-bottom: 5px solid var(--amarelo);
+      padding: 18px 14px 16px;
+      text-align: center;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.12);
+    }
+
+    .menu-header img {
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 3px solid var(--amarelo);
+      background: var(--amarelo);
+      margin-bottom: 6px;
+    }
+
+    .menu-header h1 {
+      font-size: 1.45rem;
+      font-weight: 900;
+      margin-bottom: 2px;
+    }
+
+    .menu-header p {
+      font-size: 0.88rem;
+      color: var(--amarelo-claro);
+      font-weight: 600;
+    }
+
+    .menu-wrap {
+      max-width: 760px;
+      margin: 14px auto 36px;
+      padding: 0 12px;
+    }
+
+    .aviso-falta-box {
+      background: #fef2f2;
+      border: 2px solid var(--vermelho);
+      border-left: 6px solid var(--vermelho);
+      border-radius: 12px;
+      padding: 13px 14px;
+      margin-bottom: 14px;
+    }
+
+    .aviso-falta-box h2 {
+      color: var(--vermelho);
+      font-size: 0.98rem;
+      margin-bottom: 5px;
+    }
+
+    .aviso-falta-box p {
+      color: var(--grafite);
+      font-size: 0.9rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+      white-space: pre-line;
+    }
+
+    .falta-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .falta-tag {
+      background: #fee2e2;
+      color: #991b1b;
+      border: 1px solid #fca5a5;
+      padding: 3px 10px;
+      border-radius: 99px;
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+
+    .busca-sticky {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: #fffdf5;
+      padding: 8px 0 6px;
+    }
+
+    .busca-box {
+      margin-bottom: 10px;
+    }
+
+    .busca-box input {
+      width: 100%;
+      padding: 11px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--borda);
+      font-size: 16px; /* Evita zoom automatico no celular */
+      background: var(--branco);
+    }
+
+    .cat-bar {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 6px;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+
+    .cat-bar::-webkit-scrollbar {
+      display: none;
+    }
+
+    .cat-pill {
+      white-space: nowrap;
+      background: var(--branco);
+      color: var(--grafite);
+      border: 1px solid var(--borda);
+      border-radius: 99px;
+      padding: 8px 15px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .cat-pill.ativo {
+      background: var(--vermelho);
+      color: var(--branco);
+      border-color: var(--vermelho);
+    }
+
+    .cat-titulo {
+      font-size: 1.15rem;
+      font-weight: 900;
+      color: var(--vermelho);
+      border-left: 5px solid var(--amarelo);
+      padding-left: 10px;
+      margin: 20px 0 10px;
+    }
+
+    .prato-card {
+      background: var(--branco);
+      border: 1px solid var(--borda);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 12px;
+      box-shadow: 0 2px 6px rgba(45, 49, 54, 0.05);
+    }
+
+    .prato-card.esgotado {
+      opacity: 0.72;
+      background: #fafafa;
+      border-color: #fca5a5;
+    }
+
+    .prato-topo {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .prato-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .prato-titulo {
+      font-size: 1.08rem;
+      font-weight: 800;
+      color: var(--grafite);
+      line-height: 1.25;
+      margin-bottom: 4px;
+      word-wrap: break-word;
+    }
+
+    .prato-desc {
+      font-size: 0.88rem;
+      color: var(--muted);
+      line-height: 1.4;
+      margin-bottom: 8px;
+      white-space: pre-line;
+    }
+
+    .prato-valor {
+      display: inline-block;
+      font-size: 1.1rem;
+      font-weight: 900;
+      color: var(--vermelho);
+    }
+
+    .prato-foto {
+      width: 96px;
+      height: 96px;
+      border-radius: 12px;
+      object-fit: cover;
+      border: 2px solid var(--amarelo);
+      flex-shrink: 0;
+      background: #f3f1e7;
+    }
+
+    .opcoes-box {
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px dashed var(--borda);
+    }
+
+    .opcoes-titulo {
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: var(--grafite);
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      margin-bottom: 6px;
+    }
+
+    .opcoes-texto {
+      background: var(--amarelo-claro);
+      color: #713f12;
+      border: 1px solid #fde047;
+      border-radius: 10px;
+      padding: 8px 11px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      line-height: 1.45;
+      white-space: pre-line;
+    }
+
+    .rodape-menu {
+      text-align: center;
+      margin-top: 26px;
+      padding: 16px 10px;
+      border-top: 1px solid var(--borda);
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+
+    .rodape-menu strong {
+      color: var(--vermelho);
+      display: block;
+      margin-bottom: 4px;
+      font-size: 0.95rem;
+    }
+
+    @media (max-width: 380px) {
+      .prato-foto {
+        width: 82px;
+        height: 82px;
+      }
+      .prato-titulo {
+        font-size: 1rem;
+      }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+</head>
+<body>
+  <header class="menu-header">
+    <img src="logo.png" alt="Bendito Sabor" onerror="this.style.display='none'">
+    <h1>Bendito Sabor</h1>
+    <p>Cardápio Digital - Apenas para Consulta</p>
+  </header>
+
+  <main class="menu-wrap">
+    <!-- Mensagem de itens em falta no inicio da tela -->
+    <section id="boxAvisoFalta" class="aviso-falta-box hidden">
+      <h2>Aviso - Em falta no momento</h2>
+      <p id="textoAvisoFalta" class="hidden"></p>
+      <div id="tagsItensFalta" class="falta-tags hidden"></div>
+    </section>
+
+    <!-- Busca e categorias fixas -->
+    <div class="busca-sticky">
+      <div class="busca-box">
+        <input type="text" id="buscaMenu" placeholder="Pesquisar prato, sabor ou bebida..." oninput="renderizarMenu()">
+      </div>
+      <div id="barraCategorias" class="cat-bar"></div>
+    </div>
+
+    <!-- Lista do cardapio -->
+    <div id="conteudoMenu">
+      <div class="card"><p style="color:var(--muted);">Carregando cardápio...</p></div>
+    </div>
+
+    <footer class="rodape-menu">
+      <strong>Faça seu pedido diretamente com o atendente</strong>
+      Bendito Sabor - Cardápio digital exclusivo para consulta na mesa.
+    </footer>
+  </main>
+
+  <script>
+    const CATEGORIAS_ORDEM = [
+      "Refeições",
+      "Lanches",
+      "Porções",
+      "Bebidas",
+      "Sobremesas",
+      "Gelados"
+    ];
+
+    let itensMenu = [];
+    let categoriaAtiva = "Todas";
+
+    async function carregarCardapioDigital() {
+      if (!verificarConexao()) return;
+
+      const [resAviso, resItens] = await Promise.all([
+        db.from("configuracoes").select("valor").eq("chave", "aviso_cardapio_falta").maybeSingle(),
+        db.from("cardapio_digital")
+          .select("*")
+          .eq("ativo", true)
+          .order("titulo")
+      ]);
+
+      const avisoTexto = (resAviso.data?.valor || "").trim();
+      itensMenu = resItens.data || [];
+
+      // Monta o aviso de itens em falta no topo da tela
+      const itensEmFalta = itensMenu.filter(i => i.em_falta === true);
+      const boxAviso = document.getElementById("boxAvisoFalta");
+      const elTexto = document.getElementById("textoAvisoFalta");
+      const elTags = document.getElementById("tagsItensFalta");
+
+      if (avisoTexto || itensEmFalta.length > 0) {
+        boxAviso.classList.remove("hidden");
+        if (avisoTexto) {
+          elTexto.textContent = avisoTexto;
+          elTexto.classList.remove("hidden");
+        } else {
+          elTexto.classList.add("hidden");
+        }
+
+        if (itensEmFalta.length > 0) {
+          elTags.innerHTML = itensEmFalta
+            .map(i => `<span class="falta-tag">${i.titulo}</span>`)
+            .join("");
+          elTags.classList.remove("hidden");
+        } else {
+          elTags.classList.add("hidden");
+        }
+      } else {
+        boxAviso.classList.add("hidden");
+      }
+
+      renderizarCategorias();
+      renderizarMenu();
+    }
+
+    function renderizarCategorias() {
+      const presentes = new Set(itensMenu.map(i => i.categoria));
+      const ordenadas = CATEGORIAS_ORDEM.filter(c => presentes.has(c));
+      // Inclui qualquer outra categoria existente caso haja
+      presentes.forEach(c => {
+        if (!ordenadas.includes(c)) ordenadas.push(c);
+      });
+
+      const todas = ["Todas", ...ordenadas];
+      document.getElementById("barraCategorias").innerHTML = todas.map(c => `
+        <button class="cat-pill ${c === categoriaAtiva ? "ativo" : ""}" onclick="selecionarCategoria('${c.replace(/'/g, "\\'")}')">
+          ${c}
+        </button>
+      `).join("");
+    }
+
+    function selecionarCategoria(cat) {
+      categoriaAtiva = cat;
+      renderizarCategorias();
+      renderizarMenu();
+    }
+
+    function renderizarMenu() {
+      const termo = (document.getElementById("buscaMenu").value || "").toLowerCase().trim();
+      const filtrados = itensMenu.filter(i => {
+        const catOk = categoriaAtiva === "Todas" || i.categoria === categoriaAtiva;
+        const termoOk = !termo ||
+          (i.titulo || "").toLowerCase().includes(termo) ||
+          (i.categoria || "").toLowerCase().includes(termo) ||
+          (i.descricao || "").toLowerCase().includes(termo) ||
+          (i.opcoes || "").toLowerCase().includes(termo);
+        return catOk && termoOk;
+      });
+
+      const container = document.getElementById("conteudoMenu");
+      if (filtrados.length === 0) {
+        container.innerHTML = `<div class="card"><p style="color:var(--muted);">Nenhum item encontrado no cardápio.</p></div>`;
+        return;
+      }
+
+      const grupos = {};
+      filtrados.forEach(item => {
+        const cat = item.categoria || "Refeições";
+        if (!grupos[cat]) grupos[cat] = [];
+        grupos[cat].push(item);
+      });
+
+      const ordemFinal = [
+        ...CATEGORIAS_ORDEM.filter(c => grupos[c]),
+        ...Object.keys(grupos).filter(c => !CATEGORIAS_ORDEM.includes(c))
+      ];
+
+      container.innerHTML = ordemFinal.map(cat => `
+        <h2 class="cat-titulo">${cat}</h2>
+        ${grupos[cat].map(item => {
+          const esgotado = item.em_falta === true;
+          const temFoto = item.foto_url && item.foto_url.trim() !== "";
+          const temOpcoes = item.opcoes && item.opcoes.trim() !== "";
+          return `
+            <article class="prato-card ${esgotado ? "esgotado" : ""}">
+              <div class="prato-topo">
+                <div class="prato-info">
+                  <div class="prato-titulo">
+                    ${item.titulo}
+                    ${esgotado ? `<span class="badge badge-vermelho" style="margin-left:6px; vertical-align:middle;">Em falta</span>` : ""}
+                  </div>
+                  ${item.descricao ? `<p class="prato-desc">${item.descricao}</p>` : ""}
+                  <span class="prato-valor">${formatarMoeda(item.valor)}</span>
+                </div>
+                ${temFoto ? `<img src="${item.foto_url}" alt="${item.titulo}" class="prato-foto" loading="lazy" onerror="this.style.display='none'">` : ""}
+              </div>
+              ${temOpcoes ? `
+                <div class="opcoes-box">
+                  <div class="opcoes-titulo">Opções:</div>
+                  <div class="opcoes-texto">${item.opcoes}</div>
+                </div>
+              ` : ""}
+            </article>
+          `;
+        }).join("")}
+      `).join("");
+    }
+
+    carregarCardapioDigital();
+  </script>
+</body>
+</html>
