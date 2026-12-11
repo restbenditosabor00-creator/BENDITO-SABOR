@@ -50,9 +50,58 @@
     .notificacao-novidades li {
       margin-bottom: 4px;
     }
+    .thumb-cardapio {
+      width: 52px;
+      height: 52px;
+      border-radius: 8px;
+      object-fit: cover;
+      border: 1px solid var(--borda);
+      background: #f3f1e7;
+    }
+    .preview-foto-modal {
+      width: 110px;
+      height: 110px;
+      border-radius: 10px;
+      object-fit: cover;
+      border: 2px solid var(--amarelo);
+      background: #f3f1e7;
+    }
+    .box-cliente-prazo {
+      background: var(--amarelo-claro);
+      border: 1px solid var(--amarelo);
+      border-radius: 10px;
+      padding: 12px;
+      margin: 10px 0 12px;
+    }
+    .box-cliente-prazo strong {
+      display: block;
+      color: var(--vermelho);
+      font-size: 0.9rem;
+      margin-bottom: 8px;
+    }
+    .qr-preview-box {
+      margin-top: 16px;
+      padding: 16px;
+      background: var(--fundo);
+      border: 1px solid var(--borda);
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      text-align: center;
+    }
+    .qr-preview-box img {
+      max-width: 280px;
+      width: 100%;
+      height: auto;
+      border-radius: 10px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    }
   </style>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrious@4.0.2/dist/qrious.min.js"></script>
   <script src="config.js"></script>
 </head>
 <body>
@@ -92,25 +141,27 @@
 
   <!-- CONTEUDO DA GESTAO -->
   <main id="telaGestao" class="container hidden">
-    <!-- NOTIFICACAO DE MELHORIAS (EM BREVE) -->
+    <!-- NOTIFICACAO DE NOVIDADES -->
     <div id="boxNotificacaoGestao" class="notificacao-novidades no-print hidden">
       <div class="notificacao-topo">
-        <strong>Em breve no sistema</strong>
+        <strong>Novidades no sistema - Atualização concluída</strong>
         <button class="btn btn-sm btn-claro" onclick="fecharNotificacaoGestao()">Entendi</button>
       </div>
       <ul>
-        <li><strong>Importação de vendas do Delivery:</strong> lançamento diário da quantidade de vendas e valores por forma de pagamento para entrar no ticket médio e nos relatórios.</li>
-        <li><strong>Cardápio Digital com QR Code:</strong> cadastro de fotos, sabores e aviso de itens em falta para consulta dos clientes na mesa.</li>
-		<li><strong>Controle de vendas a Prazo:</strong> lançamentos, acompanhamento e controle das vendas á prazo.</li>
-		<li><strong>APP DELIVERY:</strong> uma nova forma de vender, vem ai!</li>
+        <li><strong>Vendas a Prazo:</strong> agora é possível receber na forma À prazo informando nome, telefone e CPF, com controle de recebimento na nova aba A Prazo.</li>
+        <li><strong>Importação do Delivery:</strong> lance na aba Delivery a quantidade de vendas e os valores por forma de pagamento para somar no ticket médio e nos relatórios.</li>
+        <li><strong>Cardápio Digital:</strong> configure fotos, sabores/complementos e o aviso de itens em falta na aba Cardápio Digital para o QR Code das mesas.</li>
       </ul>
     </div>
 
     <div class="tabs no-print">
       <button class="tab-btn ativo" onclick="abrirAba('abaCaixa', this)">Caixa (Recebimentos)</button>
+      <button class="tab-btn" onclick="abrirAba('abaPrazo', this)">A Prazo</button>
+      <button class="tab-btn" onclick="abrirAba('abaDelivery', this)">Delivery</button>
       <button class="tab-btn" onclick="abrirAba('abaDiario', this)">Fechamento Diário</button>
       <button class="tab-btn" onclick="abrirAba('abaRelatorios', this)">Relatórios</button>
       <button class="tab-btn" onclick="abrirAba('abaDespesas', this)">Despesas</button>
+      <button class="tab-btn" onclick="abrirAba('abaCardapioDigital', this)">Cardápio Digital</button>
       <button class="tab-btn" onclick="abrirAba('abaCadastros', this)">Cadastros</button>
     </div>
 
@@ -159,6 +210,141 @@
               </tr>
             </thead>
             <tbody id="tabelaVendasFinalizadas"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <!-- ABA 1B: VENDAS A PRAZO (PENDENTES E RECEBIMENTO)             -->
+    <!-- ============================================================ -->
+    <section id="abaPrazo" class="hidden">
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+          <h2 style="margin:0;">Resumo de Vendas a Prazo (Pendentes de Recebimento)</h2>
+          <button class="btn btn-claro btn-sm" onclick="carregarVendasPrazo()">Atualizar</button>
+        </div>
+
+        <div class="grid-cards">
+          <div class="kpi vermelho"><span>Total Pendente a Receber</span><strong id="prazoTotalPendente">R$ 0,00</strong></div>
+          <div class="kpi laranja"><span>Contas Pendentes</span><strong id="prazoQtdPendente">0</strong></div>
+          <div class="kpi"><span>Clientes com Pendência</span><strong id="prazoQtdClientes">0</strong></div>
+          <div class="kpi verde"><span>Total Já Recebido (A Prazo)</span><strong id="prazoTotalRecebido">R$ 0,00</strong></div>
+        </div>
+
+        <p style="font-size:0.84rem; color:var(--muted); margin-bottom:14px;">
+          As vendas lançadas a prazo não entram no faturamento do dia da venda. Elas passam a contar no Caixa e nos Relatórios somente na data em que forem recebidas aqui.
+        </p>
+
+        <div class="form-row">
+          <div class="field">
+            <label for="filtroPrazoBusca">Filtrar por Nome, Telefone ou CPF do cliente</label>
+            <input type="text" id="filtroPrazoBusca" placeholder="Digite nome, telefone ou CPF..." oninput="renderizarTabelaPrazo()">
+          </div>
+          <div class="field" style="max-width:210px;">
+            <label for="filtroPrazoStatus">Situação</label>
+            <select id="filtroPrazoStatus" onchange="renderizarTabelaPrazo()">
+              <option value="pendente">Pendentes</option>
+              <option value="pago">Pagas</option>
+              <option value="todas">Todas</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Data Venda</th>
+                <th>Cliente (Nome / Tel. / CPF)</th>
+                <th>Comanda</th>
+                <th>Valor Total</th>
+                <th>Já Pago</th>
+                <th>Falta Receber</th>
+                <th>Status</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
+            <tbody id="tabelaVendasPrazo"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <!-- ABA 1C: IMPORTAR VENDAS DO DELIVERY                          -->
+    <!-- ============================================================ -->
+    <section id="abaDelivery" class="hidden">
+      <div class="card">
+        <h2>Importar Venda do Delivery</h2>
+        <p style="font-size:0.84rem; color:var(--muted); margin-bottom:14px;">
+          Informe a quantidade de vendas feitas no sistema de Delivery e o valor recebido em cada forma de pagamento. Esses dados somam automaticamente no ticket médio, no Fechamento Diário, nos Relatórios e no Backup Excel.
+        </p>
+        <div class="form-row">
+          <div class="field" style="max-width:190px;">
+            <label for="delivData">Data das vendas</label>
+            <input type="date" id="delivData">
+          </div>
+          <div class="field" style="max-width:200px;">
+            <label for="delivQtd">Qtd. de vendas no dia</label>
+            <input type="number" id="delivQtd" min="1" step="1" value="1" oninput="atualizarTotalDeliveryForm()">
+          </div>
+          <div class="field">
+            <label for="delivObs">Observação (opcional)</label>
+            <input type="text" id="delivObs" placeholder="Ex: Movimento de domingo, iFood, WhatsApp...">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="field">
+            <label for="delivDinheiro">Dinheiro (R$)</label>
+            <input type="number" id="delivDinheiro" step="0.01" min="0" value="0" oninput="atualizarTotalDeliveryForm()">
+          </div>
+          <div class="field">
+            <label for="delivPix">Pix (R$)</label>
+            <input type="number" id="delivPix" step="0.01" min="0" value="0" oninput="atualizarTotalDeliveryForm()">
+          </div>
+          <div class="field">
+            <label for="delivDebito">Débito (R$)</label>
+            <input type="number" id="delivDebito" step="0.01" min="0" value="0" oninput="atualizarTotalDeliveryForm()">
+          </div>
+          <div class="field">
+            <label for="delivCredito">Crédito (R$)</label>
+            <input type="number" id="delivCredito" step="0.01" min="0" value="0" oninput="atualizarTotalDeliveryForm()">
+          </div>
+          <div class="field">
+            <label for="delivVale">Vale-refeição (R$)</label>
+            <input type="number" id="delivVale" step="0.01" min="0" value="0" oninput="atualizarTotalDeliveryForm()">
+          </div>
+          <div class="field">
+            <label for="delivDoacao">Doação (R$)</label>
+            <input type="number" id="delivDoacao" step="0.01" min="0" value="0" oninput="atualizarTotalDeliveryForm()">
+          </div>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-top:8px;">
+          <div id="delivPreviewTotal" style="font-weight:700; color:var(--vermelho); font-size:0.98rem;">
+            Total da importação: R$ 0,00 | Ticket médio do Delivery: R$ 0,00
+          </div>
+          <button class="btn btn-verde" onclick="salvarImportacaoDelivery()">Importar Vendas do Delivery</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Histórico de Importações do Delivery</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Data</th>
+                <th>Qtd. Vendas</th>
+                <th>Meios de Pagamento</th>
+                <th>Total (Real)</th>
+                <th>Obs.</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="tabelaImportacoesDelivery"></tbody>
           </table>
         </div>
       </div>
@@ -557,6 +743,152 @@
     </section>
 
     <!-- ============================================================ -->
+    <!-- ABA 4B: CARDAPIO DIGITAL INDEPENDENTE (QR CODE NAS MESAS)    -->
+    <!-- ============================================================ -->
+    <section id="abaCardapioDigital" class="hidden">
+      <div class="card">
+        <h2>Link do Cardápio Digital (para QR Code nas Mesas)</h2>
+        <p style="font-size:0.86rem; color:var(--muted); margin-bottom:10px;">
+          Use o endereço abaixo para gerar o QR Code automaticamente em imagem e colar nas mesas. O cliente abre a página apenas para consultar os pratos, fotos, opções e avisos de falta.
+        </p>
+        <div id="avisoUrlLocalQr" class="alerta-aviso hidden">
+          Atenção: o link atual começa com "file://" (arquivo local do computador). Para o QR Code funcionar no celular dos clientes, abra o sistema pelo link publicado na Vercel (https://...) ou cole o endereço público do cardápio no campo abaixo antes de gerar.
+        </div>
+        <div class="form-row" style="margin-bottom:0;">
+          <div class="field">
+            <input type="text" id="inputLinkCardapio" oninput="verificarUrlLocalQr()">
+          </div>
+          <button class="btn" onclick="gerarQrCodeCardapio()">Gerar QR Code</button>
+          <button class="btn btn-laranja" onclick="copiarLinkCardapio()">Copiar Link</button>
+          <a href="cardapio.html" target="_blank" class="btn btn-verde">Abrir Cardápio</a>
+        </div>
+
+        <div id="boxQrCodeCardapio" class="qr-preview-box hidden">
+          <img id="imgQrCardapio" alt="QR Code do Cardápio Digital">
+          <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center;">
+            <button class="btn btn-verde" onclick="baixarQrCardapio('placa')">Baixar Placa Pronta (PNG)</button>
+            <button class="btn btn-claro" onclick="baixarQrCardapio('simples')">Baixar Só o QR Code (PNG)</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Mensagem de Itens em Falta (Início da Tela do Cliente)</h2>
+        <p style="font-size:0.86rem; color:var(--muted); margin-bottom:10px;">
+          Escreva aqui o aviso que aparecerá em destaque no topo do cardápio digital. Qualquer item marcado como Em Falta na lista abaixo também aparece automaticamente no topo.
+        </p>
+        <div class="field" style="margin-bottom:10px;">
+          <label for="txtAvisoFalta">Mensagem de aviso (deixe em branco se não houver aviso extra)</label>
+          <textarea id="txtAvisoFalta" rows="2" placeholder="Ex: Hoje estamos sem cuscuz de charque e sem suco de maracujá."></textarea>
+        </div>
+        <button class="btn btn-verde" onclick="salvarAvisoFalta()">Salvar Mensagem de Falta</button>
+      </div>
+
+      <div class="card" id="cardFormCardapioDigital">
+        <h2>Cadastrar Novo Item no Cardápio Digital</h2>
+        <p style="font-size:0.86rem; color:var(--muted); margin-bottom:12px;">
+          Este cadastro é independente do cadastro de vendas do Atendimento. Cadastre cada prato com uma única imagem de referência, descrição, valor e suas opções.
+        </p>
+
+        <div id="avisoEdicaoDigital" class="alerta-aviso hidden"></div>
+
+        <div class="form-row">
+          <div class="field" style="max-width:210px;">
+            <label for="cdCategoria">Categoria</label>
+            <select id="cdCategoria">
+              <option value="Refeições">Refeições</option>
+              <option value="Lanches">Lanches</option>
+              <option value="Porções">Porções</option>
+              <option value="Bebidas">Bebidas</option>
+              <option value="Sobremesas">Sobremesas</option>
+              <option value="Gelados">Gelados</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="cdTitulo">Título</label>
+            <input type="text" id="cdTitulo" placeholder="Ex: Cuscuz Completo">
+          </div>
+          <div class="field" style="max-width:170px;">
+            <label for="cdValor">Valor (R$)</label>
+            <input type="number" id="cdValor" step="0.01" min="0" placeholder="Ex: 10.00">
+          </div>
+        </div>
+
+        <div class="field" style="margin-bottom:12px;">
+          <label for="cdDescricao">Descrição</label>
+          <input type="text" id="cdDescricao" placeholder="Ex: Acompanha: Vinagrete, manteiga e uma opção de carne">
+        </div>
+
+        <div class="field" style="margin-bottom:12px;">
+          <label for="cdOpcoes">Opções (sabores ou complementos)</label>
+          <textarea id="cdOpcoes" rows="3" placeholder="Ex: Queijo coalho, queijo de manteiga, Ovo, Frango assado, Boi guisado ou bife."></textarea>
+        </div>
+
+        <div style="display:flex; gap:14px; align-items:center; flex-wrap:wrap; margin-bottom:12px;">
+          <img id="cdPreviewFoto" class="preview-foto-modal hidden" alt="Prévia da foto">
+          <div class="field" style="flex:1; min-width:220px;">
+            <label for="cdArquivoFoto">Imagem de referência (enviar foto do celular ou computador)</label>
+            <input type="file" id="cdArquivoFoto" accept="image/*" onchange="processarUploadFotoDigital(event)">
+            <small style="color:var(--muted);">Uma única foto de referência por título, otimizada automaticamente para abrir rápido no celular.</small>
+          </div>
+        </div>
+
+        <div class="form-row" style="margin-bottom:14px;">
+          <div class="field">
+            <label for="cdFotoUrl">Ou cole o link (URL) da imagem</label>
+            <input type="text" id="cdFotoUrl" placeholder="https://..." oninput="atualizarPreviewFotoDigital()">
+          </div>
+          <button type="button" class="btn btn-claro btn-sm" onclick="limparFotoDigital()">Remover Foto</button>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+          <label style="display:flex; align-items:center; gap:6px; font-size:0.9rem; cursor:pointer; background:#fef2f2; padding:8px 12px; border-radius:8px; border:1px solid #fca5a5;">
+            <input type="checkbox" id="cdEmFalta">
+            Marcar item como Em Falta
+          </label>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button id="btnCancelarEdicaoDigital" class="btn btn-claro hidden" onclick="cancelarEdicaoDigital()">Cancelar</button>
+            <button id="btnSalvarItemDigital" class="btn btn-verde" onclick="salvarItemCardapioDigital()">Adicionar ao Cardápio Digital</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="form-row" style="justify-content:space-between; align-items:end; margin-bottom:12px;">
+          <h2 style="margin:0;">Itens Cadastrados no Cardápio Digital</h2>
+          <div class="field" style="max-width:220px; flex:0 0 auto;">
+            <label for="filtroCdCategoria">Filtrar categoria</label>
+            <select id="filtroCdCategoria" onchange="renderizarTabelaCardapioDigital()">
+              <option value="Todas">Todas as categorias</option>
+              <option value="Refeições">Refeições</option>
+              <option value="Lanches">Lanches</option>
+              <option value="Porções">Porções</option>
+              <option value="Bebidas">Bebidas</option>
+              <option value="Sobremesas">Sobremesas</option>
+              <option value="Gelados">Gelados</option>
+            </select>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Foto</th>
+                <th>Título e Descrição</th>
+                <th>Categoria</th>
+                <th>Valor</th>
+                <th>Opções</th>
+                <th>Status</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
+            <tbody id="tabelaCardapioDigitalGestao"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
     <!-- ABA 5: CADASTROS (CARDAPIO, CATEGORIAS DE DESPESA E MESAS)   -->
     <!-- ============================================================ -->
     <section id="abaCadastros" class="hidden">
@@ -671,13 +1003,32 @@
         <div class="form-row">
           <div class="field">
             <label for="formaPagamento">Forma de pagamento</label>
-            <select id="formaPagamento" onchange="calcularPreviewTroco()"></select>
+            <select id="formaPagamento" onchange="aoMudarFormaCaixa()"></select>
           </div>
           <div class="field">
             <label for="valorPagamento">Valor (R$)</label>
             <input type="number" id="valorPagamento" step="0.01" min="0.01" oninput="calcularPreviewTroco()">
           </div>
           <button class="btn btn-verde" onclick="registrarPagamentoCaixa()">Lançar Pagamento</button>
+        </div>
+
+        <!-- Campos obrigatorios quando escolher A prazo -->
+        <div id="boxDadosClientePrazo" class="box-cliente-prazo hidden">
+          <strong>Dados do Cliente - Venda a Prazo (não entra no caixa hoje)</strong>
+          <div class="form-row" style="margin-bottom:0;">
+            <div class="field">
+              <label for="prazoNomeCliente">Nome completo</label>
+              <input type="text" id="prazoNomeCliente" placeholder="Ex: Maria da Silva">
+            </div>
+            <div class="field">
+              <label for="prazoTelCliente">Telefone / WhatsApp</label>
+              <input type="text" id="prazoTelCliente" placeholder="Ex: (81) 99999-0000">
+            </div>
+            <div class="field">
+              <label for="prazoCpfCliente">CPF</label>
+              <input type="text" id="prazoCpfCliente" placeholder="Ex: 000.000.000-00">
+            </div>
+          </div>
         </div>
 
         <div id="boxTroco" class="alerta-troco hidden"></div>
@@ -687,6 +1038,47 @@
           <button id="btnReabrirDoCaixa" class="btn btn-laranja btn-sm" onclick="reabrirPeloCaixa()">Devolver para Atendimento</button>
           <button id="btnZerarVaziaCaixa" class="btn btn-claro btn-sm hidden" onclick="encerrarVaziaCaixa()">Liberar Mesa (Total R$ 0,00)</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL DE RECEBIMENTO DE CONTA A PRAZO -->
+  <div id="modalReceberPrazo" class="modal-bg">
+    <div class="modal" style="max-width:560px;">
+      <div class="modal-header">
+        <div>
+          <h2 id="recPrazoTitulo" style="margin:0;">Receber Conta a Prazo</h2>
+          <small id="recPrazoSub" style="color:var(--muted);"></small>
+        </div>
+        <button class="btn btn-claro btn-sm" onclick="fecharModalReceberPrazo()">Fechar</button>
+      </div>
+
+      <div class="grid-cards" style="margin-bottom:14px;">
+        <div class="kpi"><span>Valor Total</span><strong id="recPrazoTotal">R$ 0,00</strong></div>
+        <div class="kpi verde"><span>Já Recebido</span><strong id="recPrazoPago">R$ 0,00</strong></div>
+        <div class="kpi vermelho"><span>Falta Receber</span><strong id="recPrazoFalta">R$ 0,00</strong></div>
+      </div>
+
+      <div class="form-row">
+        <div class="field">
+          <label for="recPrazoForma">Forma de pagamento do recebimento</label>
+          <select id="recPrazoForma" onchange="calcularTrocoReceberPrazo()"></select>
+        </div>
+        <div class="field">
+          <label for="recPrazoValor">Valor recebido agora (R$)</label>
+          <input type="number" id="recPrazoValor" step="0.01" min="0.01" oninput="calcularTrocoReceberPrazo()">
+        </div>
+      </div>
+
+      <div id="boxTrocoPrazo" class="alerta-troco hidden"></div>
+
+      <p style="font-size:0.84rem; color:var(--muted); margin:10px 0 14px;">
+        Este recebimento será contabilizado na data de hoje (data do pagamento) no Fechamento Diário e nos Relatórios.
+      </p>
+
+      <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <button class="btn btn-claro" onclick="fecharModalReceberPrazo()">Cancelar</button>
+        <button class="btn btn-verde" onclick="confirmarRecebimentoPrazo()">Confirmar Recebimento</button>
       </div>
     </div>
   </div>
@@ -739,7 +1131,7 @@
     }
 
     function abrirAba(idAba, btn) {
-      ["abaCaixa", "abaDiario", "abaRelatorios", "abaDespesas", "abaCadastros"].forEach(id => {
+      ["abaCaixa", "abaPrazo", "abaDelivery", "abaDiario", "abaRelatorios", "abaDespesas", "abaCardapioDigital", "abaCadastros"].forEach(id => {
         document.getElementById(id).classList.add("hidden");
       });
       document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("ativo"));
@@ -747,9 +1139,12 @@
       if (btn) btn.classList.add("ativo");
 
       if (idAba === "abaCaixa") carregarCaixa();
+      if (idAba === "abaPrazo") carregarVendasPrazo();
+      if (idAba === "abaDelivery") carregarDelivery();
       if (idAba === "abaDiario") carregarFechamentoDiario();
       if (idAba === "abaRelatorios") carregarRelatorioMensal();
       if (idAba === "abaDespesas") carregarDespesas();
+      if (idAba === "abaCardapioDigital") carregarCardapioDigitalGestao();
       if (idAba === "abaCadastros") carregarCadastros();
     }
 
@@ -776,6 +1171,7 @@
 
       document.getElementById("filtroDia").value = hoje;
       document.getElementById("filtroCaixaPagas").value = hoje;
+      document.getElementById("delivData").value = hoje;
       document.getElementById("despData").value = hoje;
       document.getElementById("filtroMes").value = mesAtual;
       document.getElementById("perDataIni").value = `${mesAtual}-01`;
@@ -783,7 +1179,13 @@
       document.getElementById("compMesA").value = mesAnterior;
       document.getElementById("compMesB").value = mesAtual;
 
+      // Formas no Caixa incluem "À prazo"
+      const formasCaixa = [...FORMAS_PAGAMENTO, "À prazo"];
       document.getElementById("formaPagamento").innerHTML =
+        formasCaixa.map(f => `<option value="${f}">${f}</option>`).join("");
+
+      // Formas para recebimento de conta a prazo (somente meios reais)
+      document.getElementById("recPrazoForma").innerHTML =
         FORMAS_PAGAMENTO.map(f => `<option value="${f}">${f}</option>`).join("");
 
       document.getElementById("despFormaPagamento").innerHTML =
@@ -803,7 +1205,7 @@
 
     // Controle da notificacao de novidades
     // Sempre que atualizar o aviso, troque "v1" para "v2", "v3"... para reaparecer para todos
-    const VERSAO_NOTIFICACAO = "v1";
+    const VERSAO_NOTIFICACAO = "v2";
 
     function verificarNotificacaoGestao() {
       const jaViu = localStorage.getItem("notif_gestao_lida");
@@ -832,11 +1234,11 @@
 
       const [resAtivas, resPagas] = await Promise.all([
         db.from("comandas")
-          .select("*, comanda_itens(*), pagamentos(*)")
+          .select("*, comanda_itens(*), pagamentos(*), vendas_prazo(*)")
           .in("status", ["fechada", "aberta", "corrigindo"])
           .order("aberta_em"),
         db.from("comandas")
-          .select("*, comanda_itens(*), pagamentos(*)")
+          .select("*, comanda_itens(*), pagamentos(*), vendas_prazo(*)")
           .eq("status", "paga")
           .gte("fechada_em", inicio)
           .lte("fechada_em", fim)
@@ -852,7 +1254,8 @@
         ? `<p style="color:var(--muted);">Nenhum pedido fechado aguardando pagamento no momento.</p>`
         : fechadas.map(c => {
             const total = calcularTotalComanda(c);
-            const pago = (c.pagamentos || []).reduce((a, p) => a + Number(p.valor_aplicado), 0);
+            const pago = (c.pagamentos || []).reduce((a, p) => a + Number(p.valor_aplicado), 0) +
+              (c.vendas_prazo || []).reduce((a, vp) => a + Number(vp.valor_original || 0), 0);
             const falta = Math.max(0, total - pago);
             const rotuloStatus = c.status === "corrigindo" ? "Corrigindo Pagamento" : "Pronto p/ Receber";
             return `
@@ -880,7 +1283,7 @@
 
       // Lista de vendas finalizadas do dia com botao de estorno / correcao
       const pagas = (resPagas.data || []).filter(c =>
-        calcularTotalComanda(c) > 0 || (c.pagamentos || []).length > 0
+        calcularTotalComanda(c) > 0 || (c.pagamentos || []).length > 0 || (c.vendas_prazo || []).length > 0
       );
       const tbodyFin = document.getElementById("tabelaVendasFinalizadas");
       if (tbodyFin) {
@@ -888,8 +1291,12 @@
           ? `<tr><td colspan="5" style="color:var(--muted);">Nenhuma venda finalizada nesta data.</td></tr>`
           : pagas.map(c => {
               const total = calcularTotalComanda(c);
-              const resumoFormas = (c.pagamentos || []).length > 0
-                ? c.pagamentos.map(p => `<span class="badge badge-cinza" style="margin:2px;">${p.forma_pagamento}: ${formatarMoeda(p.valor_aplicado)}</span>`).join(" ")
+              const tags = [
+                ...(c.pagamentos || []).map(p => `<span class="badge badge-cinza" style="margin:2px;">${p.forma_pagamento}: ${formatarMoeda(p.valor_aplicado)}</span>`),
+                ...(c.vendas_prazo || []).map(vp => `<span class="badge badge-laranja" style="margin:2px;">À prazo (${vp.cliente_nome}): ${formatarMoeda(vp.valor_original)}</span>`)
+              ];
+              const resumoFormas = tags.length > 0
+                ? tags.join(" ")
                 : `<span style="color:var(--muted);">Sem pagamento</span>`;
               return `
                 <tr>
@@ -921,6 +1328,9 @@
 
       const { error: errDel } = await db.from("pagamentos").delete().eq("comanda_id", id);
       if (errDel) return alert("Erro ao estornar pagamentos: " + errDel.message);
+
+      // Remove eventual lancamento a prazo pendente ligado a esta comanda
+      await db.from("vendas_prazo").delete().eq("comanda_id", id);
 
       // Usa status 'corrigindo' para nao interferir nas mesas do Atendimento e preserva fechada_em original
       const { error: errUpd } = await db.from("comandas")
@@ -968,7 +1378,9 @@
           }).join("");
 
       totalAtualComanda = calcularTotalComanda(comanda);
-      totalPagoAtual = (comanda.pagamentos || []).reduce((acc, p) => acc + Number(p.valor_aplicado), 0);
+      const pagoReal = (comanda.pagamentos || []).reduce((acc, p) => acc + Number(p.valor_aplicado), 0);
+      const pagoPrazo = (comanda.vendas_prazo || []).reduce((acc, vp) => acc + Number(vp.valor_original || 0), 0);
+      totalPagoAtual = Number((pagoReal + pagoPrazo).toFixed(2));
       const falta = Math.max(0, Number((totalAtualComanda - totalPagoAtual).toFixed(2)));
 
       document.getElementById("pagTotal").textContent = formatarMoeda(totalAtualComanda);
@@ -980,15 +1392,23 @@
       document.getElementById("btnReabrirDoCaixa").classList.toggle("hidden", comanda.status !== "fechada");
 
       const listaPag = document.getElementById("listaPagamentos");
-      if ((comanda.pagamentos || []).length > 0) {
-        listaPag.innerHTML = "<strong>Pagamentos lançados:</strong> " + comanda.pagamentos.map(p =>
+      const partes = [
+        ...(comanda.pagamentos || []).map(p =>
           `${p.forma_pagamento}: ${formatarMoeda(p.valor_aplicado)}` +
           (Number(p.troco) > 0 ? ` (Troco: ${formatarMoeda(p.troco)})` : "")
-        ).join(" | ");
-      } else {
-        listaPag.innerHTML = "";
-      }
+        ),
+        ...(comanda.vendas_prazo || []).map(vp =>
+          `À prazo (${vp.cliente_nome}): ${formatarMoeda(vp.valor_original)}`
+        )
+      ];
+      listaPag.innerHTML = partes.length > 0 ? "<strong>Lançamentos:</strong> " + partes.join(" | ") : "";
 
+      aoMudarFormaCaixa();
+    }
+
+    function aoMudarFormaCaixa() {
+      const forma = document.getElementById("formaPagamento").value;
+      document.getElementById("boxDadosClientePrazo").classList.toggle("hidden", forma !== "À prazo");
       calcularPreviewTroco();
     }
 
@@ -1033,16 +1453,43 @@
         ? comanda.fechada_em
         : new Date().toISOString();
 
-      const { error } = await db.from("pagamentos").insert({
-        comanda_id: caixaComandaAtualId,
-        forma_pagamento: forma,
-        valor_aplicado: valorAplicado,
-        valor_recebido: valorRecebido,
-        troco: troco,
-        pago_em: dataPagamento
-      });
+      if (forma === "À prazo") {
+        const cliente_nome = document.getElementById("prazoNomeCliente").value.trim();
+        const cliente_telefone = document.getElementById("prazoTelCliente").value.trim();
+        const cliente_cpf = document.getElementById("prazoCpfCliente").value.trim();
 
-      if (error) return alert("Erro ao registrar pagamento: " + error.message);
+        if (!cliente_nome || !cliente_telefone || !cliente_cpf) {
+          return alert("Para venda a prazo, informe Nome, Telefone e CPF do cliente.");
+        }
+
+        const { error: errPrazo } = await db.from("vendas_prazo").insert({
+          comanda_id: caixaComandaAtualId,
+          identificacao_comanda: comanda ? (comanda.identificacao || `Comanda #${comanda.id}`) : `Comanda #${caixaComandaAtualId}`,
+          cliente_nome,
+          cliente_telefone,
+          cliente_cpf,
+          valor_original: valorAplicado,
+          valor_pago: 0,
+          status: "pendente",
+          data_venda: dataPagamento
+        });
+
+        if (errPrazo) return alert("Erro ao registrar venda a prazo: " + errPrazo.message);
+
+        document.getElementById("prazoNomeCliente").value = "";
+        document.getElementById("prazoTelCliente").value = "";
+        document.getElementById("prazoCpfCliente").value = "";
+      } else {
+        const { error } = await db.from("pagamentos").insert({
+          comanda_id: caixaComandaAtualId,
+          forma_pagamento: forma,
+          valor_aplicado: valorAplicado,
+          valor_recebido: valorRecebido,
+          troco: troco,
+          pago_em: dataPagamento
+        });
+        if (error) return alert("Erro ao registrar pagamento: " + error.message);
+      }
 
       const novoPago = Number((totalPagoAtual + valorAplicado).toFixed(2));
       if (novoPago >= Number(totalAtualComanda.toFixed(2))) {
@@ -1050,7 +1497,9 @@
           .update({ status: "paga", fechada_em: dataPagamento })
           .eq("id", caixaComandaAtualId);
 
-        if (ehCorrecao) {
+        if (forma === "À prazo") {
+          alert("Venda registrada em A Prazo! A mesa foi liberada no Atendimento e o valor só entrará no Caixa quando for recebido.");
+        } else if (ehCorrecao) {
           alert(troco > 0
             ? `Pagamento corrigido com sucesso! Troco: ${formatarMoeda(troco)}`
             : "Pagamento corrigido com sucesso!");
@@ -1081,21 +1530,675 @@
     }
 
     // ============================================================
+    // 1B. VENDAS A PRAZO (RESUMO, FILTRO, RECEBIMENTO E EXCLUSAO)
+    // ============================================================
+    let listaVendasPrazo = [];
+    let prazoAtualRecebendo = null;
+
+    async function carregarVendasPrazo() {
+      const { data, error } = await db
+        .from("vendas_prazo")
+        .select("*")
+        .order("data_venda", { ascending: false });
+
+      if (error) {
+        alert("Erro ao carregar vendas a prazo (verifique se rodou o SQL de atualização): " + error.message);
+        return;
+      }
+
+      listaVendasPrazo = data || [];
+      const pendentes = listaVendasPrazo.filter(v => v.status === "pendente");
+
+      const totalPendente = pendentes.reduce((acc, v) => acc + Math.max(0, Number(v.valor_original) - Number(v.valor_pago || 0)), 0);
+      const totalRecebido = listaVendasPrazo.reduce((acc, v) => acc + Number(v.valor_pago || 0), 0);
+      const clientesUnicos = new Set(pendentes.map(v => (v.cliente_cpf || v.cliente_nome || "").replace(/\D/g, "") || v.cliente_nome)).size;
+
+      document.getElementById("prazoTotalPendente").textContent = formatarMoeda(totalPendente);
+      document.getElementById("prazoQtdPendente").textContent = String(pendentes.length);
+      document.getElementById("prazoQtdClientes").textContent = String(clientesUnicos);
+      document.getElementById("prazoTotalRecebido").textContent = formatarMoeda(totalRecebido);
+
+      renderizarTabelaPrazo();
+    }
+
+    function renderizarTabelaPrazo() {
+      const termo = (document.getElementById("filtroPrazoBusca").value || "").toLowerCase().trim();
+      const termoDigitos = termo.replace(/\D/g, "");
+      const statusFiltro = document.getElementById("filtroPrazoStatus").value;
+
+      const filtradas = listaVendasPrazo.filter(v => {
+        const statusOk = statusFiltro === "todas" || v.status === statusFiltro;
+        if (!statusOk) return false;
+        if (!termo) return true;
+
+        const nomeOk = (v.cliente_nome || "").toLowerCase().includes(termo);
+        const telStr = (v.cliente_telefone || "").toLowerCase();
+        const cpfStr = (v.cliente_cpf || "").toLowerCase();
+        const telOk = telStr.includes(termo) || (termoDigitos && telStr.replace(/\D/g, "").includes(termoDigitos));
+        const cpfOk = cpfStr.includes(termo) || (termoDigitos && cpfStr.replace(/\D/g, "").includes(termoDigitos));
+        return nomeOk || telOk || cpfOk;
+      });
+
+      const tbody = document.getElementById("tabelaVendasPrazo");
+      if (filtradas.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="8" style="color:var(--muted);">Nenhuma venda a prazo encontrada para este filtro.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtradas.map(v => {
+        const total = Number(v.valor_original || 0);
+        const pago = Number(v.valor_pago || 0);
+        const falta = Math.max(0, Number((total - pago).toFixed(2)));
+        const pendente = v.status === "pendente";
+        return `
+          <tr>
+            <td>${formatarDataBR(v.data_venda)}<br><small style="color:var(--muted);">${formatarHora(v.data_venda)}</small></td>
+            <td>
+              <strong>${v.cliente_nome}</strong><br>
+              <small style="color:var(--muted);">Tel: ${v.cliente_telefone} | CPF: ${v.cliente_cpf}</small>
+            </td>
+            <td>${v.identificacao_comanda || "-"}</td>
+            <td>${formatarMoeda(total)}</td>
+            <td>${formatarMoeda(pago)}</td>
+            <td><strong class="${falta > 0 ? "negativo" : "positivo"}">${formatarMoeda(falta)}</strong></td>
+            <td>
+              <span class="badge ${pendente ? "badge-laranja" : "badge-verde"}">${pendente ? "Pendente" : "Pago"}</span>
+              ${(!pendente && v.pago_em) ? `<br><small style="color:var(--muted);">${formatarDataBR(v.pago_em)}</small>` : ""}
+            </td>
+            <td style="display:flex; gap:6px; flex-wrap:wrap;">
+              ${pendente ? `<button class="btn btn-verde btn-sm" onclick="abrirModalReceberPrazo(${v.id})">Receber</button>` : ""}
+              <button class="btn btn-vermelho btn-sm" onclick="excluirVendaPrazo(${v.id})">Excluir</button>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function abrirModalReceberPrazo(id) {
+      const v = listaVendasPrazo.find(x => x.id === id);
+      if (!v) return;
+      prazoAtualRecebendo = v;
+
+      const total = Number(v.valor_original || 0);
+      const pago = Number(v.valor_pago || 0);
+      const falta = Math.max(0, Number((total - pago).toFixed(2)));
+
+      document.getElementById("recPrazoTitulo").textContent = `Receber - ${v.cliente_nome}`;
+      document.getElementById("recPrazoSub").textContent = `Tel: ${v.cliente_telefone} | CPF: ${v.cliente_cpf} | Venda de ${formatarDataBR(v.data_venda)}`;
+      document.getElementById("recPrazoTotal").textContent = formatarMoeda(total);
+      document.getElementById("recPrazoPago").textContent = formatarMoeda(pago);
+      document.getElementById("recPrazoFalta").textContent = formatarMoeda(falta);
+      document.getElementById("recPrazoValor").value = falta.toFixed(2);
+      calcularTrocoReceberPrazo();
+
+      document.getElementById("modalReceberPrazo").classList.add("aberto");
+    }
+
+    function fecharModalReceberPrazo() {
+      prazoAtualRecebendo = null;
+      document.getElementById("modalReceberPrazo").classList.remove("aberto");
+    }
+
+    function calcularTrocoReceberPrazo() {
+      if (!prazoAtualRecebendo) return;
+      const falta = Math.max(0, Number((Number(prazoAtualRecebendo.valor_original) - Number(prazoAtualRecebendo.valor_pago || 0)).toFixed(2)));
+      const forma = document.getElementById("recPrazoForma").value;
+      const valor = Number(document.getElementById("recPrazoValor").value || 0);
+      const box = document.getElementById("boxTrocoPrazo");
+
+      if (forma === "Dinheiro" && valor > falta && falta > 0) {
+        box.textContent = `Troco a devolver: ${formatarMoeda(valor - falta)}`;
+        box.classList.remove("hidden");
+      } else {
+        box.classList.add("hidden");
+      }
+    }
+
+    async function confirmarRecebimentoPrazo() {
+      if (!prazoAtualRecebendo) return;
+      const total = Number(prazoAtualRecebendo.valor_original || 0);
+      const jaPago = Number(prazoAtualRecebendo.valor_pago || 0);
+      const falta = Math.max(0, Number((total - jaPago).toFixed(2)));
+
+      const forma = document.getElementById("recPrazoForma").value;
+      const valorRecebido = Number(document.getElementById("recPrazoValor").value || 0);
+      if (valorRecebido <= 0) return alert("Informe um valor válido.");
+
+      let valorAplicado = valorRecebido;
+      let troco = 0;
+
+      if (valorRecebido > falta) {
+        if (forma === "Dinheiro") {
+          valorAplicado = falta;
+          troco = Number((valorRecebido - falta).toFixed(2));
+        } else {
+          return alert(`Para ${forma}, o valor não pode ultrapassar o saldo restante (${formatarMoeda(falta)}).`);
+        }
+      }
+
+      const agoraISO = new Date().toISOString();
+
+      // Lanca o recebimento na data de HOJE (data do recebimento) na tabela pagamentos
+      const { error: errPag } = await db.from("pagamentos").insert({
+        comanda_id: prazoAtualRecebendo.comanda_id,
+        forma_pagamento: forma,
+        valor_aplicado: valorAplicado,
+        valor_recebido: valorRecebido,
+        troco: troco,
+        pago_em: agoraISO
+      });
+      if (errPag) return alert("Erro ao lançar recebimento no caixa: " + errPag.message);
+
+      const novoPago = Number((jaPago + valorAplicado).toFixed(2));
+      const quitou = novoPago >= Number(total.toFixed(2));
+
+      const { error: errUpd } = await db.from("vendas_prazo")
+        .update({
+          valor_pago: novoPago,
+          status: quitou ? "pago" : "pendente",
+          pago_em: quitou ? agoraISO : null
+        })
+        .eq("id", prazoAtualRecebendo.id);
+      if (errUpd) return alert("Erro ao atualizar saldo a prazo: " + errUpd.message);
+
+      alert(
+        (quitou ? "Conta a prazo quitada com sucesso! " : "Recebimento parcial registrado! ") +
+        "O valor já entrou no caixa de hoje." +
+        (troco > 0 ? ` Troco: ${formatarMoeda(troco)}` : "")
+      );
+      fecharModalReceberPrazo();
+      carregarVendasPrazo();
+    }
+
+    async function excluirVendaPrazo(id) {
+      const senha = prompt("Para excluir esta venda a prazo, digite a senha de autorização:");
+      if (senha === null) return;
+      if (senha.trim().toLowerCase() !== "perdoado") {
+        return alert("Senha incorreta! Exclusão cancelada.");
+      }
+      const { error } = await db.from("vendas_prazo").delete().eq("id", id);
+      if (error) return alert("Erro ao excluir venda a prazo: " + error.message);
+      alert("Registro excluído com sucesso.");
+      carregarVendasPrazo();
+    }
+
+    // ============================================================
+    // 1C. IMPORTACAO DE VENDAS DO DELIVERY
+    // ============================================================
+    function extrairValoresDelivery(d) {
+      return {
+        "Dinheiro": Number(d.dinheiro || 0),
+        "Pix": Number(d.pix || 0),
+        "Débito": Number(d.debito || 0),
+        "Crédito": Number(d.credito || 0),
+        "Vale-refeição": Number(d.vale_refeicao || 0),
+        "Doação": Number(d.doacao || 0)
+      };
+    }
+
+    function totalRealDelivery(d) {
+      return Number(d.dinheiro || 0) +
+        Number(d.pix || 0) +
+        Number(d.debito || 0) +
+        Number(d.credito || 0) +
+        Number(d.vale_refeicao || 0);
+    }
+
+    function atualizarTotalDeliveryForm() {
+      const qtd = Math.max(1, parseInt(document.getElementById("delivQtd").value, 10) || 1);
+      const real =
+        Number(document.getElementById("delivDinheiro").value || 0) +
+        Number(document.getElementById("delivPix").value || 0) +
+        Number(document.getElementById("delivDebito").value || 0) +
+        Number(document.getElementById("delivCredito").value || 0) +
+        Number(document.getElementById("delivVale").value || 0);
+      const doacao = Number(document.getElementById("delivDoacao").value || 0);
+      const ticket = qtd > 0 ? real / qtd : 0;
+
+      document.getElementById("delivPreviewTotal").textContent =
+        `Total em caixa: ${formatarMoeda(real)}` +
+        (doacao > 0 ? ` (+ ${formatarMoeda(doacao)} doação)` : "") +
+        ` | Ticket médio do Delivery: ${formatarMoeda(ticket)}`;
+    }
+
+    async function carregarDelivery() {
+      atualizarTotalDeliveryForm();
+      const { data, error } = await db
+        .from("delivery_importacoes")
+        .select("*")
+        .order("data", { ascending: false })
+        .limit(100);
+
+      if (error) {
+        alert("Erro ao carregar importações do Delivery (verifique se rodou o SQL de atualização): " + error.message);
+        return;
+      }
+
+      const lista = data || [];
+      const tbody = document.getElementById("tabelaImportacoesDelivery");
+      tbody.innerHTML = lista.length === 0
+        ? `<tr><td colspan="6" style="color:var(--muted);">Nenhuma venda do Delivery importada ainda.</td></tr>`
+        : lista.map(d => {
+            const vals = extrairValoresDelivery(d);
+            const badges = Object.entries(vals)
+              .filter(([, v]) => v > 0)
+              .map(([f, v]) => `<span class="badge badge-cinza" style="margin:2px;">${f}: ${formatarMoeda(v)}</span>`)
+              .join(" ");
+            return `
+              <tr>
+                <td><strong>${formatarDataBR(d.data)}</strong></td>
+                <td>${d.qtd_vendas} venda(s)</td>
+                <td>${badges || "-"}</td>
+                <td><strong>${formatarMoeda(totalRealDelivery(d))}</strong></td>
+                <td>${d.observacao || "-"}</td>
+                <td><button class="btn btn-vermelho btn-sm" onclick="excluirImportacaoDelivery(${d.id})">Excluir</button></td>
+              </tr>
+            `;
+          }).join("");
+    }
+
+    async function salvarImportacaoDelivery() {
+      const data = document.getElementById("delivData").value;
+      const qtd_vendas = parseInt(document.getElementById("delivQtd").value, 10) || 0;
+      const dinheiro = Number(document.getElementById("delivDinheiro").value || 0);
+      const pix = Number(document.getElementById("delivPix").value || 0);
+      const debito = Number(document.getElementById("delivDebito").value || 0);
+      const credito = Number(document.getElementById("delivCredito").value || 0);
+      const vale_refeicao = Number(document.getElementById("delivVale").value || 0);
+      const doacao = Number(document.getElementById("delivDoacao").value || 0);
+      const observacao = document.getElementById("delivObs").value.trim();
+
+      if (!data || qtd_vendas < 1) return alert("Informe a data e pelo menos 1 venda.");
+      const somaTudo = dinheiro + pix + debito + credito + vale_refeicao + doacao;
+      if (somaTudo <= 0) return alert("Informe o valor recebido em pelo menos uma forma de pagamento.");
+
+      const { error } = await db.from("delivery_importacoes").insert({
+        data,
+        qtd_vendas,
+        dinheiro,
+        pix,
+        debito,
+        credito,
+        vale_refeicao,
+        doacao,
+        observacao
+      });
+
+      if (error) return alert("Erro ao importar vendas do Delivery: " + error.message);
+
+      document.getElementById("delivQtd").value = "1";
+      ["delivDinheiro", "delivPix", "delivDebito", "delivCredito", "delivVale", "delivDoacao"].forEach(id => {
+        document.getElementById(id).value = "0";
+      });
+      document.getElementById("delivObs").value = "";
+      alert("Vendas do Delivery importadas com sucesso!");
+      carregarDelivery();
+    }
+
+    async function excluirImportacaoDelivery(id) {
+      if (!confirm("Excluir esta importação do Delivery?")) return;
+      await db.from("delivery_importacoes").delete().eq("id", id);
+      carregarDelivery();
+    }
+
+    // ============================================================
+    // 1D. CARDAPIO DIGITAL INDEPENDENTE (FOTOS, OPCOES E FALTA)
+    // ============================================================
+    let cardapioDigitalLista = [];
+    let itemDigitalEditandoId = null;
+
+    function obterUrlCardapioDigital() {
+      const base = window.location.href.replace(/[^/]*$/, "");
+      return base + "cardapio.html";
+    }
+
+    let qrDataUrlPlaca = "";
+    let qrDataUrlSimples = "";
+
+    function verificarUrlLocalQr() {
+      const url = (document.getElementById("inputLinkCardapio").value || "").trim();
+      const ehLocal = url.startsWith("file://") || url.includes("localhost") || url.includes("127.0.0.1");
+      document.getElementById("avisoUrlLocalQr").classList.toggle("hidden", !ehLocal);
+    }
+
+    function copiarLinkCardapio() {
+      const input = document.getElementById("inputLinkCardapio");
+      input.select();
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(input.value).then(() => alert("Link do Cardápio Digital copiado!"));
+      } else {
+        document.execCommand("copy");
+        alert("Link do Cardápio Digital copiado!");
+      }
+    }
+
+    function gerarQrCodeCardapio() {
+      const url = (document.getElementById("inputLinkCardapio").value || "").trim();
+      if (!url) return alert("Informe o link do Cardápio Digital.");
+
+      if (url.startsWith("file://")) {
+        const continuar = confirm(
+          "Atenção: o link atual aponta para uma pasta do seu computador (file://) e não abrirá no celular dos clientes.\n\n" +
+          "Para gerar o QR Code definitivo das mesas, abra o sistema pelo endereço da Vercel (https://...) ou cole o link público no campo.\n\n" +
+          "Deseja gerar mesmo assim apenas para visualizar?"
+        );
+        if (!continuar) return;
+      }
+
+      if (typeof QRious === "undefined") {
+        return alert("Biblioteca de QR Code não carregada. Verifique a conexão com a internet e recarregue a página.");
+      }
+
+      // 1. Gera o QR Code puro em alta resolucao
+      const qr = new QRious({
+        value: url,
+        size: 560,
+        level: "H",
+        background: "#ffffff",
+        foreground: "#2d3136"
+      });
+      qrDataUrlSimples = qr.toDataURL("image/png");
+
+      // 2. Desenha a placa pronta para mesa (PNG) com identidade Bendito Sabor
+      const canvas = document.createElement("canvas");
+      canvas.width = 760;
+      canvas.height = 980;
+      const ctx = canvas.getContext("2d");
+
+      // Fundo creme suave
+      ctx.fillStyle = "#fffdf5";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Borda externa vermelha
+      ctx.strokeStyle = "#d91e24";
+      ctx.lineWidth = 14;
+      ctx.strokeRect(7, 7, canvas.width - 14, canvas.height - 14);
+
+      // Faixa superior vermelha com detalhe amarelo
+      ctx.fillStyle = "#d91e24";
+      ctx.fillRect(14, 14, canvas.width - 28, 165);
+      ctx.fillStyle = "#facc15";
+      ctx.fillRect(14, 179, canvas.width - 28, 14);
+
+      // Titulo no cabecalho
+      ctx.fillStyle = "#ffffff";
+      ctx.textAlign = "center";
+      ctx.font = "900 46px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
+      ctx.fillText("BENDITO SABOR", canvas.width / 2, 92);
+
+      ctx.fillStyle = "#fef9c3";
+      ctx.font = "700 28px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
+      ctx.fillText("CARDÁPIO DIGITAL", canvas.width / 2, 145);
+
+      // Moldura branca do QR Code
+      const qrBoxX = 95;
+      const qrBoxY = 235;
+      const qrBoxSize = 570;
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(qrBoxX, qrBoxY, qrBoxSize, qrBoxSize);
+      ctx.strokeStyle = "#facc15";
+      ctx.lineWidth = 8;
+      ctx.strokeRect(qrBoxX, qrBoxY, qrBoxSize, qrBoxSize);
+
+      // Desenha o QR Code dentro da moldura
+      const imgQr = new Image();
+      imgQr.onload = function() {
+        ctx.drawImage(imgQr, qrBoxX + 20, qrBoxY + 20, qrBoxSize - 40, qrBoxSize - 40);
+
+        // Instrucoes no rodape da placa
+        ctx.fillStyle = "#2d3136";
+        ctx.font = "800 30px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
+        ctx.fillText("Aponte a câmera do celular", canvas.width / 2, 868);
+
+        ctx.fillStyle = "#646970";
+        ctx.font = "600 22px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
+        ctx.fillText("para consultar pratos, valores e sabores", canvas.width / 2, 910);
+
+        qrDataUrlPlaca = canvas.toDataURL("image/png");
+        document.getElementById("imgQrCardapio").src = qrDataUrlPlaca;
+        document.getElementById("boxQrCodeCardapio").classList.remove("hidden");
+      };
+      imgQr.src = qrDataUrlSimples;
+    }
+
+    function baixarQrCardapio(tipo) {
+      const dataUrl = tipo === "simples" ? qrDataUrlSimples : qrDataUrlPlaca;
+      if (!dataUrl) return alert("Clique primeiro em Gerar QR Code.");
+
+      const a = document.createElement("a");
+      a.href = dataUrl;
+      a.download = tipo === "simples"
+        ? "QRCode_Simples_Bendito_Sabor.png"
+        : "Placa_QRCode_Cardapio_Bendito_Sabor.png";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    }
+
+    async function carregarCardapioDigitalGestao() {
+      document.getElementById("inputLinkCardapio").value = obterUrlCardapioDigital();
+      verificarUrlLocalQr();
+
+      const [resAviso, resItens] = await Promise.all([
+        db.from("configuracoes").select("valor").eq("chave", "aviso_cardapio_falta").maybeSingle(),
+        db.from("cardapio_digital").select("*").eq("ativo", true).order("categoria").order("titulo")
+      ]);
+
+      if (resItens.error) {
+        alert("Erro ao carregar Cardápio Digital (rode o arquivo atualizacao_cardapio_digital.sql no Supabase): " + resItens.error.message);
+        return;
+      }
+
+      document.getElementById("txtAvisoFalta").value = resAviso.data?.valor || "";
+      cardapioDigitalLista = resItens.data || [];
+      renderizarTabelaCardapioDigital();
+    }
+
+    function renderizarTabelaCardapioDigital() {
+      const catFiltro = document.getElementById("filtroCdCategoria")?.value || "Todas";
+      const filtrados = cardapioDigitalLista.filter(c => catFiltro === "Todas" || c.categoria === catFiltro);
+
+      const tbody = document.getElementById("tabelaCardapioDigitalGestao");
+      tbody.innerHTML = filtrados.length === 0
+        ? `<tr><td colspan="7" style="color:var(--muted);">Nenhum item cadastrado no Cardápio Digital. Use o formulário acima para cadastrar.</td></tr>`
+        : filtrados.map(c => {
+            const fotoHtml = c.foto_url
+              ? `<img src="${c.foto_url}" alt="${c.titulo}" class="thumb-cardapio" onerror="this.style.display='none'">`
+              : `<span style="color:var(--muted); font-size:0.78rem;">Sem foto</span>`;
+            const emFalta = c.em_falta === true;
+            return `
+              <tr>
+                <td>${fotoHtml}</td>
+                <td>
+                  <strong>${c.titulo}</strong>
+                  ${c.descricao ? `<br><small style="color:var(--muted);">${c.descricao}</small>` : ""}
+                </td>
+                <td><span class="badge badge-cinza">${c.categoria}</span></td>
+                <td><strong>${formatarMoeda(c.valor)}</strong></td>
+                <td style="max-width:240px;">
+                  ${c.opcoes ? `<small>${c.opcoes}</small>` : `<small style="color:var(--muted);">-</small>`}
+                </td>
+                <td>
+                  <span class="badge ${emFalta ? "badge-vermelho" : "badge-verde"}">${emFalta ? "Em falta" : "Disponível"}</span>
+                </td>
+                <td style="display:flex; gap:6px; flex-wrap:wrap;">
+                  <button class="btn btn-sm btn-laranja" onclick="editarItemDigital(${c.id})">Editar</button>
+                  <button class="btn btn-sm ${emFalta ? "btn-verde" : "btn-claro"}" onclick="alternarFaltaDigital(${c.id}, ${!emFalta})">
+                    ${emFalta ? "Voltou" : "Em Falta"}
+                  </button>
+                  <button class="btn btn-sm btn-vermelho" onclick="excluirItemDigital(${c.id})">Excluir</button>
+                </td>
+              </tr>
+            `;
+          }).join("");
+    }
+
+    async function salvarAvisoFalta() {
+      const texto = document.getElementById("txtAvisoFalta").value.trim();
+      const { error } = await db.from("configuracoes")
+        .upsert({ chave: "aviso_cardapio_falta", valor: texto });
+      if (error) return alert("Erro ao salvar mensagem: " + error.message);
+      alert("Mensagem de itens em falta atualizada no Cardápio Digital!");
+    }
+
+    function atualizarPreviewFotoDigital() {
+      const url = document.getElementById("cdFotoUrl").value.trim();
+      const img = document.getElementById("cdPreviewFoto");
+      if (url) {
+        img.src = url;
+        img.classList.remove("hidden");
+      } else {
+        img.src = "";
+        img.classList.add("hidden");
+      }
+    }
+
+    function limparFotoDigital() {
+      document.getElementById("cdFotoUrl").value = "";
+      document.getElementById("cdArquivoFoto").value = "";
+      atualizarPreviewFotoDigital();
+    }
+
+    // Otimiza a foto enviada do celular/PC para ficar leve e carregar rapido no celular do cliente
+    function processarUploadFotoDigital(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const img = new Image();
+        img.onload = function() {
+          const maxLado = 420;
+          let w = img.width;
+          let h = img.height;
+          if (w > h && w > maxLado) {
+            h = Math.round(h * (maxLado / w));
+            w = maxLado;
+          } else if (h >= w && h > maxLado) {
+            w = Math.round(w * (maxLado / h));
+            h = maxLado;
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, w, h);
+          const dataUrl = canvas.toDataURL("image/jpeg", 0.78);
+          document.getElementById("cdFotoUrl").value = dataUrl;
+          atualizarPreviewFotoDigital();
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function editarItemDigital(id) {
+      const item = cardapioDigitalLista.find(c => c.id === id);
+      if (!item) return;
+
+      itemDigitalEditandoId = id;
+      document.getElementById("cdCategoria").value = item.categoria || "Refeições";
+      document.getElementById("cdTitulo").value = item.titulo || "";
+      document.getElementById("cdValor").value = Number(item.valor || 0).toFixed(2);
+      document.getElementById("cdDescricao").value = item.descricao || "";
+      document.getElementById("cdOpcoes").value = item.opcoes || "";
+      document.getElementById("cdFotoUrl").value = item.foto_url || "";
+      document.getElementById("cdArquivoFoto").value = "";
+      document.getElementById("cdEmFalta").checked = item.em_falta === true;
+      atualizarPreviewFotoDigital();
+
+      const aviso = document.getElementById("avisoEdicaoDigital");
+      aviso.textContent = `Editando item do Cardápio Digital: ${item.titulo} - Altere os dados abaixo e clique em Salvar Alterações.`;
+      aviso.classList.remove("hidden");
+
+      document.getElementById("btnSalvarItemDigital").textContent = "Salvar Alterações";
+      document.getElementById("btnCancelarEdicaoDigital").classList.remove("hidden");
+      document.getElementById("cardFormCardapioDigital").scrollIntoView({ behavior: "smooth", block: "start" });
+      document.getElementById("cdTitulo").focus();
+    }
+
+    function cancelarEdicaoDigital() {
+      itemDigitalEditandoId = null;
+      document.getElementById("cdCategoria").selectedIndex = 0;
+      document.getElementById("cdTitulo").value = "";
+      document.getElementById("cdValor").value = "";
+      document.getElementById("cdDescricao").value = "";
+      document.getElementById("cdOpcoes").value = "";
+      document.getElementById("cdFotoUrl").value = "";
+      document.getElementById("cdArquivoFoto").value = "";
+      document.getElementById("cdEmFalta").checked = false;
+      atualizarPreviewFotoDigital();
+
+      document.getElementById("avisoEdicaoDigital").classList.add("hidden");
+      document.getElementById("btnSalvarItemDigital").textContent = "Adicionar ao Cardápio Digital";
+      document.getElementById("btnCancelarEdicaoDigital").classList.add("hidden");
+    }
+
+    async function salvarItemCardapioDigital() {
+      const categoria = document.getElementById("cdCategoria").value;
+      const titulo = document.getElementById("cdTitulo").value.trim();
+      const valor = Number(document.getElementById("cdValor").value || 0);
+      const descricao = document.getElementById("cdDescricao").value.trim();
+      const opcoes = document.getElementById("cdOpcoes").value.trim();
+      const foto_url = document.getElementById("cdFotoUrl").value.trim();
+      const em_falta = document.getElementById("cdEmFalta").checked;
+
+      if (!titulo || valor < 0) {
+        return alert("Informe o título e um valor válido.");
+      }
+
+      if (itemDigitalEditandoId) {
+        const { error } = await db.from("cardapio_digital")
+          .update({ categoria, titulo, valor, descricao, opcoes, foto_url, em_falta })
+          .eq("id", itemDigitalEditandoId);
+        if (error) return alert("Erro ao atualizar item: " + error.message);
+        cancelarEdicaoDigital();
+      } else {
+        const { error } = await db.from("cardapio_digital")
+          .insert({ categoria, titulo, valor, descricao, opcoes, foto_url, em_falta, ativo: true });
+        if (error) return alert("Erro ao adicionar item: " + error.message);
+        cancelarEdicaoDigital();
+      }
+
+      carregarCardapioDigitalGestao();
+    }
+
+    async function alternarFaltaDigital(id, novoEstado) {
+      const { error } = await db.from("cardapio_digital").update({ em_falta: novoEstado }).eq("id", id);
+      if (error) return alert("Erro ao atualizar disponibilidade: " + error.message);
+      carregarCardapioDigitalGestao();
+    }
+
+    async function excluirItemDigital(id) {
+      if (!confirm("Excluir este item do Cardápio Digital?")) return;
+      const { error } = await db.from("cardapio_digital").delete().eq("id", id);
+      if (error) return alert("Erro ao excluir item: " + error.message);
+      carregarCardapioDigitalGestao();
+    }
+
+    // ============================================================
     // 2. FECHAMENTO DIARIO DO CAIXA
     // ============================================================
     async function carregarFechamentoDiario() {
       const dataStr = document.getElementById("filtroDia").value || hojeISO();
       const { inicio, fim } = intervaloDiaISO(dataStr);
 
-      const [resPag, resDesp, resComandas] = await Promise.all([
+      const [resPag, resDesp, resDeliv] = await Promise.all([
         db.from("pagamentos").select("*").gte("pago_em", inicio).lte("pago_em", fim),
         db.from("despesas").select("*").eq("data", dataStr),
-        db.from("comandas").select("id").eq("status", "paga").gte("fechada_em", inicio).lte("fechada_em", fim)
+        db.from("delivery_importacoes").select("*").eq("data", dataStr)
       ]);
 
       const pagamentos = resPag.data || [];
       const despesas = resDesp.data || [];
-      const comandasPagas = (resComandas.data || []).length;
+      const delivs = resDeliv.data || [];
+
+      // Conta comandas com pagamento real recebido hoje (nao conta vendas a prazo nao pagas)
+      const comandasPagasSalao = new Set(
+        pagamentos.filter(p => p.comanda_id).map(p => p.comanda_id)
+      ).size;
+      const qtdDelivery = delivs.reduce((acc, d) => acc + Number(d.qtd_vendas || 0), 0);
+      const totalVendasDia = comandasPagasSalao + qtdDelivery;
 
       let entrouReal = 0;
       let totalDoacao = 0;
@@ -1111,16 +2214,29 @@
         else entrouReal += val;
       });
 
+      // Soma as importacoes do Delivery nos meios de pagamento e totais do dia
+      delivs.forEach(d => {
+        const vals = extrairValoresDelivery(d);
+        Object.entries(vals).forEach(([forma, val]) => {
+          if (val <= 0) return;
+          if (!porForma[forma]) porForma[forma] = { qtd: 0, total: 0 };
+          porForma[forma].qtd++;
+          porForma[forma].total += val;
+          if (forma === "Doação") totalDoacao += val;
+          else entrouReal += val;
+        });
+      });
+
       const totalDesp = despesas.reduce((acc, d) => acc + Number(d.valor || 0), 0);
       const liquido = entrouReal - totalDesp;
-      const ticketMedio = comandasPagas > 0 ? entrouReal / comandasPagas : 0;
+      const ticketMedio = totalVendasDia > 0 ? entrouReal / totalVendasDia : 0;
 
       document.getElementById("diaEntrou").textContent = formatarMoeda(entrouReal);
       document.getElementById("diaDoacao").textContent = formatarMoeda(totalDoacao);
       document.getElementById("diaDespesas").textContent = formatarMoeda(totalDesp);
       document.getElementById("diaLiquido").textContent = formatarMoeda(liquido);
       document.getElementById("diaInfoComandas").textContent =
-        `Comandas pagas no dia: ${comandasPagas} | Ticket médio: ${formatarMoeda(ticketMedio)}`;
+        `Vendas recebidas no dia: ${totalVendasDia} (${comandasPagasSalao} salão + ${qtdDelivery} delivery) | Ticket médio: ${formatarMoeda(ticketMedio)}`;
 
       document.getElementById("tabelaPagamentosDia").innerHTML = Object.entries(porForma).map(([forma, info]) => `
         <tr>
@@ -1205,7 +2321,10 @@
         resPagAntes,
         resDespAntes,
         resPagMesAnt,
-        resDespMesAnt
+        resDespMesAnt,
+        resDelivMes,
+        resDelivAntes,
+        resDelivMesAnt
       ] = await Promise.all([
         db.from("configuracoes").select("*").eq("chave", "saldo_inicial").maybeSingle(),
         db.from("pagamentos").select("*").gte("pago_em", inicio).lte("pago_em", fim),
@@ -1214,7 +2333,10 @@
         db.from("pagamentos").select("forma_pagamento, valor_aplicado").lt("pago_em", inicio),
         db.from("despesas").select("valor").lt("data", dataIniStr),
         db.from("pagamentos").select("forma_pagamento, valor_aplicado").gte("pago_em", intAnt.inicio).lte("pago_em", intAnt.fim),
-        db.from("despesas").select("valor").gte("data", dataIniAnt).lte("data", dataFimAnt)
+        db.from("despesas").select("valor").gte("data", dataIniAnt).lte("data", dataFimAnt),
+        db.from("delivery_importacoes").select("*").gte("data", dataIniStr).lte("data", dataFimStr),
+        db.from("delivery_importacoes").select("*").lt("data", dataIniStr),
+        db.from("delivery_importacoes").select("*").gte("data", dataIniAnt).lte("data", dataFimAnt)
       ]);
 
       const saldoInicial = Number(resConf.data?.valor || 0);
@@ -1223,8 +2345,9 @@
       const pagMes = resPagMes.data || [];
       const despMes = resDespMes.data || [];
       const itensMes = resItensMes.data || [];
+      const delivMes = resDelivMes.data || [];
 
-      // Separa entradas reais e doacoes
+      // Separa entradas reais e doacoes (Salao + Delivery)
       let entrouMes = 0;
       let doacaoMes = 0;
       const porForma = {};
@@ -1237,23 +2360,34 @@
         else entrouMes += val;
       });
 
+      delivMes.forEach(d => {
+        const vals = extrairValoresDelivery(d);
+        Object.entries(vals).forEach(([f, val]) => {
+          porForma[f] = (porForma[f] || 0) + val;
+          if (f === "Doação") doacaoMes += val;
+          else entrouMes += val;
+        });
+      });
+
       const saiuMes = despMes.reduce((acc, d) => acc + Number(d.valor || 0), 0);
       const resultadoMes = entrouMes - saiuMes;
       const margem = entrouMes > 0 ? (resultadoMes / entrouMes) * 100 : 0;
       const pctSaidas = entrouMes > 0 ? (saiuMes / entrouMes) * 100 : 0;
 
-      // Dados do mes anterior para comparacao automatica
+      // Dados do mes anterior para comparacao automatica (Salao + Delivery)
       const entrouMesAnt = (resPagMesAnt.data || [])
         .filter(p => p.forma_pagamento !== "Doação")
-        .reduce((a, p) => a + Number(p.valor_aplicado || 0), 0);
+        .reduce((a, p) => a + Number(p.valor_aplicado || 0), 0) +
+        (resDelivMesAnt.data || []).reduce((a, d) => a + totalRealDelivery(d), 0);
       const saiuMesAnt = (resDespMesAnt.data || [])
         .reduce((a, d) => a + Number(d.valor || 0), 0);
       const resMesAnt = entrouMesAnt - saiuMesAnt;
 
-      // Saldo anterior acumulado ate o mes passado
+      // Saldo anterior acumulado ate o mes passado (Salao + Delivery)
       const entAntes = (resPagAntes.data || [])
         .filter(p => p.forma_pagamento !== "Doação")
-        .reduce((a, p) => a + Number(p.valor_aplicado || 0), 0);
+        .reduce((a, p) => a + Number(p.valor_aplicado || 0), 0) +
+        (resDelivAntes.data || []).reduce((a, d) => a + totalRealDelivery(d), 0);
       const saiAntes = (resDespAntes.data || [])
         .reduce((a, d) => a + Number(d.valor || 0), 0);
       const saldoAnterior = saldoInicial + entAntes - saiAntes;
@@ -1272,6 +2406,12 @@
         const dia = new Date(p.pago_em).getDate();
         const fx = faixas.find(f => dia >= f.ini && dia <= f.fim);
         if (fx) fx.ent += Number(p.valor_aplicado || 0);
+      });
+
+      delivMes.forEach(d => {
+        const dia = Number(d.data.split("-")[2]);
+        const fx = faixas.find(f => dia >= f.ini && dia <= f.fim);
+        if (fx) fx.ent += totalRealDelivery(d);
       });
 
       despMes.forEach(d => {
@@ -1617,15 +2757,17 @@
       if (iniStr > fimStr) return alert("A data inicial deve ser menor ou igual à data final.");
 
       const { inicio, fim } = intervaloPeriodoISO(iniStr, fimStr);
-      const [resPag, resDesp, resItens] = await Promise.all([
+      const [resPag, resDesp, resItens, resDeliv] = await Promise.all([
         db.from("pagamentos").select("*").gte("pago_em", inicio).lte("pago_em", fim),
         db.from("despesas").select("*").gte("data", iniStr).lte("data", fimStr),
-        db.from("comanda_itens").select("*").neq("status_cozinha", "cancelado").gte("criado_em", inicio).lte("criado_em", fim)
+        db.from("comanda_itens").select("*").neq("status_cozinha", "cancelado").gte("criado_em", inicio).lte("criado_em", fim),
+        db.from("delivery_importacoes").select("*").gte("data", iniStr).lte("data", fimStr)
       ]);
 
       const pags = resPag.data || [];
       const desps = resDesp.data || [];
       const itens = resItens.data || [];
+      const delivs = resDeliv.data || [];
 
       let entrou = 0;
       let doacao = 0;
@@ -1643,6 +2785,20 @@
           entrou += val;
           porMes[mesKey].ent += val;
         }
+      });
+
+      delivs.forEach(d => {
+        const mesKey = d.data.slice(0, 7);
+        if (!porMes[mesKey]) porMes[mesKey] = { ent: 0, sai: 0 };
+        const vals = extrairValoresDelivery(d);
+        Object.entries(vals).forEach(([f, val]) => {
+          porForma[f] = (porForma[f] || 0) + val;
+          if (f === "Doação") doacao += val;
+          else {
+            entrou += val;
+            porMes[mesKey].ent += val;
+          }
+        });
       });
 
       let saiu = 0;
@@ -1721,20 +2877,33 @@
       const dFim = `${anoMes}-${String(ult).padStart(2, "0")}`;
       const { inicio, fim } = intervaloMesISO(anoMes);
 
-      const [resPag, resDesp, resCom] = await Promise.all([
+      const [resPag, resDesp, resDeliv] = await Promise.all([
         db.from("pagamentos").select("*").gte("pago_em", inicio).lte("pago_em", fim),
         db.from("despesas").select("*").gte("data", dIni).lte("data", dFim),
-        db.from("comandas").select("id").eq("status", "paga").gte("fechada_em", inicio).lte("fechada_em", fim)
+        db.from("delivery_importacoes").select("*").gte("data", dIni).lte("data", dFim)
       ]);
 
       let ent = 0, doacao = 0;
       const formas = {};
       FORMAS_PAGAMENTO.forEach(f => formas[f] = 0);
-      (resPag.data || []).forEach(p => {
+      const pagsMes = resPag.data || [];
+      pagsMes.forEach(p => {
         const v = Number(p.valor_aplicado || 0);
         formas[p.forma_pagamento] = (formas[p.forma_pagamento] || 0) + v;
         if (p.forma_pagamento === "Doação") doacao += v;
         else ent += v;
+      });
+
+      const delivsMes = resDeliv.data || [];
+      let qtdDeliv = 0;
+      delivsMes.forEach(d => {
+        qtdDeliv += Number(d.qtd_vendas || 0);
+        const vals = extrairValoresDelivery(d);
+        Object.entries(vals).forEach(([f, v]) => {
+          formas[f] = (formas[f] || 0) + v;
+          if (f === "Doação") doacao += v;
+          else ent += v;
+        });
       });
 
       let sai = 0;
@@ -1748,7 +2917,8 @@
         despFormas[fp] = (despFormas[fp] || 0) + v;
       });
 
-      const comandas = (resCom.data || []).length;
+      const comandasSalao = new Set(pagsMes.filter(p => p.comanda_id).map(p => p.comanda_id)).size;
+      const comandas = comandasSalao + qtdDeliv;
       const res = ent - sai;
       const margem = ent > 0 ? (res / ent) * 100 : 0;
       const ticket = comandas > 0 ? ent / comandas : 0;
@@ -2041,20 +3211,24 @@
         return alert("Biblioteca de Excel não carregada. Verifique a conexão com a internet.");
       }
 
-      const [resConf, resPags, resDesps, resItens, resMesas, resCard, resCats] = await Promise.all([
+      const [resConf, resPags, resDesps, resItens, resMesas, resCard, resCats, resDelivs, resPrazo] = await Promise.all([
         db.from("configuracoes").select("*").eq("chave", "saldo_inicial").maybeSingle(),
         db.from("pagamentos").select("*").order("pago_em"),
         db.from("despesas").select("*").order("data"),
         db.from("comanda_itens").select("*").neq("status_cozinha", "cancelado").order("criado_em"),
         db.from("mesas").select("*").order("id"),
         db.from("cardapio").select("*").order("categoria").order("nome"),
-        db.from("categorias_despesa").select("*").order("nome")
+        db.from("categorias_despesa").select("*").order("nome"),
+        db.from("delivery_importacoes").select("*").order("data"),
+        db.from("vendas_prazo").select("*").order("data_venda")
       ]);
 
       const saldoInicial = Number(resConf.data?.valor || 0);
       const pags = resPags.data || [];
       const desps = resDesps.data || [];
       const itens = resItens.data || [];
+      const delivs = resDelivs.data || [];
+      const prazos = resPrazo.data || [];
 
       // Agrupa vendas, despesas e resultado mes a mes
       const mesesMap = {};
@@ -2072,6 +3246,17 @@
         mesesMap[m].formas[p.forma_pagamento] = (mesesMap[m].formas[p.forma_pagamento] || 0) + v;
         if (p.forma_pagamento === "Doação") mesesMap[m].doacao += v;
         else mesesMap[m].ent += v;
+      });
+
+      delivs.forEach(d => {
+        const m = d.data.slice(0, 7);
+        initMes(m);
+        const vals = extrairValoresDelivery(d);
+        Object.entries(vals).forEach(([f, v]) => {
+          mesesMap[m].formas[f] = (mesesMap[m].formas[f] || 0) + v;
+          if (f === "Doação") mesesMap[m].doacao += v;
+          else mesesMap[m].ent += v;
+        });
       });
 
       desps.forEach(d => {
@@ -2147,6 +3332,34 @@
       XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(abaDespesas.length ? abaDespesas : [{ "Aviso": "Sem dados" }]), "Despesas");
       XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(abaItens.length ? abaItens : [{ "Aviso": "Sem dados" }]), "Itens Vendidos");
       XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(abaCardapio.length ? abaCardapio : [{ "Aviso": "Sem dados" }]), "Cardapio");
+      const abaDelivery = delivs.map(d => ({
+        "Data": formatarDataBR(d.data),
+        "Qtd. Vendas": Number(d.qtd_vendas || 0),
+        "Dinheiro (R$)": Number(d.dinheiro || 0),
+        "Pix (R$)": Number(d.pix || 0),
+        "Débito (R$)": Number(d.debito || 0),
+        "Crédito (R$)": Number(d.credito || 0),
+        "Vale-refeição (R$)": Number(d.vale_refeicao || 0),
+        "Doação (R$)": Number(d.doacao || 0),
+        "Total Real (R$)": Number(totalRealDelivery(d).toFixed(2)),
+        "Observação": d.observacao || ""
+      }));
+
+      const abaPrazo = prazos.map(v => ({
+        "Data Venda": formatarDataBR(v.data_venda),
+        "Cliente": v.cliente_nome,
+        "Telefone": v.cliente_telefone,
+        "CPF": v.cliente_cpf,
+        "Comanda": v.identificacao_comanda || "",
+        "Valor Total (R$)": Number(v.valor_original || 0),
+        "Já Pago (R$)": Number(v.valor_pago || 0),
+        "Saldo Pendente (R$)": Number(Math.max(0, Number(v.valor_original || 0) - Number(v.valor_pago || 0)).toFixed(2)),
+        "Status": v.status === "pendente" ? "Pendente" : "Pago",
+        "Data Quitação": v.pago_em ? formatarDataBR(v.pago_em) : ""
+      }));
+
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(abaDelivery.length ? abaDelivery : [{ "Aviso": "Sem dados" }]), "Importacoes Delivery");
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(abaPrazo.length ? abaPrazo : [{ "Aviso": "Sem dados" }]), "Vendas a Prazo");
       XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(abaMesasCats.length ? abaMesasCats : [{ "Aviso": "Sem dados" }]), "Mesas e Categorias");
 
       const nomeArquivo = `Backup_Bendito_Sabor_${hojeISO()}.xlsx`;
