@@ -126,11 +126,154 @@
         padding: 8px;
       }
     }
+    /* Estilo do Recibo / Cupom de Venda */
+    .recibo-papel {
+      background: #fffdf7;
+      border: 1px solid var(--borda);
+      border-top: 6px solid var(--vermelho);
+      border-radius: 10px;
+      padding: 20px 18px;
+      max-width: 420px;
+      margin: 0 auto 16px;
+      color: var(--grafite);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+    }
+    .recibo-topo {
+      text-align: center;
+      padding-bottom: 12px;
+      border-bottom: 2px dashed var(--borda);
+      margin-bottom: 12px;
+    }
+    .recibo-logo {
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 3px solid var(--amarelo);
+      background: var(--amarelo);
+      margin-bottom: 6px;
+    }
+    .recibo-topo h3 {
+      margin: 0;
+      font-size: 1.2rem;
+      font-weight: 900;
+      color: var(--vermelho);
+      letter-spacing: 0.4px;
+    }
+    .recibo-topo small {
+      display: block;
+      color: var(--muted);
+      font-size: 0.78rem;
+      margin-top: 2px;
+    }
+    .recibo-meta {
+      font-size: 0.85rem;
+      line-height: 1.5;
+      padding-bottom: 10px;
+      border-bottom: 1px dashed var(--borda);
+      margin-bottom: 10px;
+    }
+    .recibo-meta div {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .recibo-itens {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.84rem;
+      margin-bottom: 10px;
+    }
+    .recibo-itens th {
+      text-align: left;
+      font-size: 0.75rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      padding: 4px 2px;
+      border-bottom: 1px solid var(--borda);
+    }
+    .recibo-itens td {
+      padding: 6px 2px;
+      border-bottom: 1px dotted #e5e7eb;
+      vertical-align: top;
+    }
+    .recibo-itens th:last-child,
+    .recibo-itens td:last-child {
+      text-align: right;
+      white-space: nowrap;
+    }
+    .recibo-totais {
+      border-top: 1px dashed var(--borda);
+      border-bottom: 1px dashed var(--borda);
+      padding: 10px 0;
+      margin-bottom: 10px;
+      font-size: 0.88rem;
+    }
+    .recibo-linha-total {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 4px;
+    }
+    .recibo-linha-total.destaque {
+      font-size: 1.12rem;
+      font-weight: 900;
+      color: var(--vermelho);
+      margin-top: 6px;
+      margin-bottom: 0;
+    }
+    .recibo-pagamentos {
+      font-size: 0.84rem;
+      margin-bottom: 12px;
+    }
+    .recibo-pagamentos strong.titulo-pag {
+      display: block;
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .recibo-rodape {
+      text-align: center;
+      border-top: 2px dashed var(--borda);
+      padding-top: 10px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .recibo-acoes {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    @media print {
+      body.imprimindo-recibo > *:not(#modalReciboVenda) {
+        display: none !important;
+      }
+      body.imprimindo-recibo #modalReciboVenda {
+        position: static !important;
+        display: block !important;
+        background: transparent !important;
+        padding: 0 !important;
+      }
+      body.imprimindo-recibo #modalReciboVenda .modal {
+        box-shadow: none !important;
+        border: none !important;
+        max-width: 100% !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+      body.imprimindo-recibo .recibo-papel {
+        box-shadow: none !important;
+        border: 1px solid #d1d5db !important;
+        margin: 0 auto !important;
+      }
+    }
   </style>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrious@4.0.2/dist/qrious.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
   <script src="config.js"></script>
 </head>
 <body>
@@ -1261,8 +1404,66 @@
     </div>
   </div>
 
+  <!-- MODAL DE RECIBO / CUPOM DE VENDA -->
+  <div id="modalReciboVenda" class="modal-bg">
+    <div class="modal" style="max-width:500px;">
+      <div class="modal-header no-print">
+        <div>
+          <h2 style="margin:0;">Recibo / Cupom de Venda</h2>
+          <small style="color:var(--muted);">Conferência interna ou envio ao cliente</small>
+        </div>
+        <button class="btn btn-claro btn-sm" onclick="fecharModalRecibo()">Fechar</button>
+      </div>
+
+      <div id="areaReciboCaptura" class="recibo-papel">
+        <div class="recibo-topo">
+          <img src="logo.png" alt="Bendito Sabor" class="recibo-logo" onerror="this.style.display='none'">
+          <h3>BENDITO SABOR</h3>
+          <small>Comprovante de Venda - Sem Valor Fiscal</small>
+        </div>
+
+        <div class="recibo-meta">
+          <div><span>Venda / Comanda:</span><strong id="recNumero">#0</strong></div>
+          <div><span>Local / Origem:</span><strong id="recIdentificacao">-</strong></div>
+          <div><span>Data e Hora:</span><strong id="recDataHora">-</strong></div>
+        </div>
+
+        <table class="recibo-itens">
+          <thead>
+            <tr>
+              <th>Qtd</th>
+              <th>Item</th>
+              <th>Valor</th>
+            </tr>
+          </thead>
+          <tbody id="recTabelaItens"></tbody>
+        </table>
+
+        <div id="recTotaisBox" class="recibo-totais"></div>
+
+        <div class="recibo-pagamentos">
+          <strong class="titulo-pag">Forma(s) de Pagamento</strong>
+          <div id="recListaPagamentos"></div>
+        </div>
+
+        <div class="recibo-rodape">
+          <strong>Obrigado pela preferência!</strong><br>
+          Bendito Sabor
+        </div>
+      </div>
+
+      <div class="recibo-acoes no-print">
+        <button class="btn btn-laranja" onclick="imprimirReciboVenda()">Imprimir / Salvar PDF</button>
+        <button class="btn btn-verde" onclick="baixarReciboImagem()">Salvar Imagem (PNG)</button>
+        <button class="btn btn-claro" onclick="imprimirReciboRawBT()">Térmica 58mm (RawBT)</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     let comandasCaixa = [];
+    let vendasFinalizadasLista = [];
+    let reciboVendaAtual = null;
     let caixaComandaAtualId = null;
     let totalAtualComanda = 0;
     let totalPagoAtual = 0;
@@ -1473,10 +1674,11 @@
             `;
           }).join("");
 
-      // Lista de vendas finalizadas do dia com botao de estorno / correcao
+      // Lista de vendas finalizadas do dia com botao de ver recibo e estorno / correcao
       const pagas = (resPagas.data || []).filter(c =>
         calcularTotalComanda(c) > 0 || (c.pagamentos || []).length > 0 || (c.vendas_prazo || []).length > 0
       );
+      vendasFinalizadasLista = pagas;
       const tbodyFin = document.getElementById("tabelaVendasFinalizadas");
       if (tbodyFin) {
         tbodyFin.innerHTML = pagas.length === 0
@@ -1500,7 +1702,8 @@
                     ${Number(c.desconto || 0) > 0 ? `<br><small style="color:var(--verde);">- Desc: ${formatarMoeda(c.desconto)}</small>` : ""}
                   </td>
                   <td>${resumoFormas}</td>
-                  <td>
+                  <td style="display:flex; gap:6px; flex-wrap:wrap;">
+                    <button class="btn btn-sm btn-claro" onclick="abrirReciboVenda(${c.id})">Ver Recibo</button>
                     <button class="btn btn-laranja btn-sm" onclick="estornarPagamentoVenda(${c.id})">Corrigir Pagamento</button>
                   </td>
                 </tr>
@@ -1513,6 +1716,328 @@
         if (atual) renderizarModalCaixa(atual);
         else fecharModalCaixa();
       }
+    }
+
+    // ============================================================
+    // RECIBO / CUPOM DE VENDA (VISUALIZAR, PDF, IMAGEM E RAWBT)
+    // ============================================================
+    function abrirReciboVenda(id) {
+      const venda = vendasFinalizadasLista.find(c => c.id === id);
+      if (!venda) return alert("Venda não encontrada. Atualize o Caixa e tente novamente.");
+      reciboVendaAtual = venda;
+
+      const dataRef = venda.fechada_em || venda.aberta_em;
+      document.getElementById("recNumero").textContent = `#${venda.id}`;
+      document.getElementById("recIdentificacao").textContent = venda.identificacao || `Comanda #${venda.id}`;
+      document.getElementById("recDataHora").textContent = `${formatarDataBR(dataRef)} às ${formatarHora(dataRef)}`;
+
+      const itensAtivos = (venda.comanda_itens || [])
+        .filter(i => i.status_cozinha !== "cancelado")
+        .sort((a, b) => a.id - b.id);
+
+      document.getElementById("recTabelaItens").innerHTML = itensAtivos.length === 0
+        ? `<tr><td colspan="3" style="color:var(--muted);">Sem itens registrados.</td></tr>`
+        : itensAtivos.map(i => {
+            const qtd = Number(i.quantidade || 1);
+            const unit = Number(i.preco_unitario || 0);
+            const totItem = qtd * unit;
+            return `
+              <tr>
+                <td><strong>${qtd}x</strong></td>
+                <td>
+                  <strong>${i.nome_item}</strong>
+                  <small style="color:var(--muted); display:block;">${formatarMoeda(unit)} (${i.unidade || "Unid"})</small>
+                  ${i.observacao ? `<small style="color:#854d0e; display:block;">Obs: ${i.observacao}</small>` : ""}
+                </td>
+                <td><strong>${formatarMoeda(totItem)}</strong></td>
+              </tr>
+            `;
+          }).join("");
+
+      const subtotal = calcularSubtotalComanda(venda);
+      const acrescimo = Number(venda.acrescimo || 0);
+      const desconto = Number(venda.desconto || 0);
+      const totalFinal = calcularTotalComanda(venda);
+
+      let totaisHtml = `<div class="recibo-linha-total"><span>Subtotal</span><span>${formatarMoeda(subtotal)}</span></div>`;
+      if (acrescimo > 0) {
+        totaisHtml += `<div class="recibo-linha-total" style="color:var(--vermelho);"><span>Acréscimo</span><span>+ ${formatarMoeda(acrescimo)}</span></div>`;
+      }
+      if (desconto > 0) {
+        totaisHtml += `<div class="recibo-linha-total" style="color:var(--verde);"><span>Desconto</span><span>- ${formatarMoeda(desconto)}</span></div>`;
+      }
+      totaisHtml += `<div class="recibo-linha-total destaque"><span>TOTAL</span><span>${formatarMoeda(totalFinal)}</span></div>`;
+      document.getElementById("recTotaisBox").innerHTML = totaisHtml;
+
+      const linhasPag = [];
+      (venda.pagamentos || []).forEach(p => {
+        let extra = "";
+        if (Number(p.troco || 0) > 0) {
+          extra = ` <small style="color:var(--muted);">(Recebido: ${formatarMoeda(p.valor_recebido)} | Troco: ${formatarMoeda(p.troco)})</small>`;
+        }
+        linhasPag.push(`<div class="recibo-linha-total"><span>${p.forma_pagamento}${extra}</span><strong>${formatarMoeda(p.valor_aplicado)}</strong></div>`);
+      });
+      (venda.vendas_prazo || []).forEach(vp => {
+        linhasPag.push(`<div class="recibo-linha-total"><span>À prazo - ${vp.cliente_nome} (${vp.cliente_cpf})</span><strong>${formatarMoeda(vp.valor_original)}</strong></div>`);
+      });
+
+      document.getElementById("recListaPagamentos").innerHTML = linhasPag.length > 0
+        ? linhasPag.join("")
+        : `<div style="color:var(--muted);">Sem lançamento de pagamento.</div>`;
+
+      document.getElementById("modalReciboVenda").classList.add("aberto");
+    }
+
+    function fecharModalRecibo() {
+      reciboVendaAtual = null;
+      document.getElementById("modalReciboVenda").classList.remove("aberto");
+    }
+
+    function imprimirReciboVenda() {
+      if (!reciboVendaAtual) return;
+      document.body.classList.add("imprimindo-recibo");
+      const limpar = () => {
+        document.body.classList.remove("imprimindo-recibo");
+        window.removeEventListener("afterprint", limpar);
+      };
+      window.addEventListener("afterprint", limpar);
+      window.print();
+      setTimeout(() => document.body.classList.remove("imprimindo-recibo"), 1500);
+    }
+
+    async function baixarReciboImagem() {
+      if (!reciboVendaAtual) return;
+      const el = document.getElementById("areaReciboCaptura");
+      const nomeArquivo = `Recibo_Bendito_Sabor_Venda_${reciboVendaAtual.id}.png`;
+
+      if (typeof html2canvas !== "undefined") {
+        try {
+          const canvas = await html2canvas(el, {
+            scale: 2,
+            backgroundColor: "#fffdf7",
+            useCORS: true,
+            allowTaint: false
+          });
+          const dataUrl = canvas.toDataURL("image/png");
+          const a = document.createElement("a");
+          a.href = dataUrl;
+          a.download = nomeArquivo;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          return;
+        } catch (err) {
+          // Se o navegador bloquear imagem local (file://), usa desenho direto em canvas
+        }
+      }
+
+      gerarReciboCanvasFallback(reciboVendaAtual, nomeArquivo);
+    }
+
+    function gerarReciboCanvasFallback(venda, nomeArquivo) {
+      const itensAtivos = (venda.comanda_itens || [])
+        .filter(i => i.status_cozinha !== "cancelado")
+        .sort((a, b) => a.id - b.id);
+      const pags = venda.pagamentos || [];
+      const prazos = venda.vendas_prazo || [];
+
+      const altura = 380 + (itensAtivos.length * 40) + ((pags.length + prazos.length) * 28);
+      const canvas = document.createElement("canvas");
+      canvas.width = 640;
+      canvas.height = Math.max(540, altura);
+      const ctx = canvas.getContext("2d");
+
+      ctx.fillStyle = "#fffdf7";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "#d91e24";
+      ctx.fillRect(0, 0, canvas.width, 12);
+
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#d91e24";
+      ctx.font = "900 32px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
+      ctx.fillText("BENDITO SABOR", canvas.width / 2, 68);
+      ctx.fillStyle = "#646970";
+      ctx.font = "600 18px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
+      ctx.fillText("Comprovante de Venda - Sem Valor Fiscal", canvas.width / 2, 96);
+
+      let y = 135;
+      const dataRef = venda.fechada_em || venda.aberta_em;
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#2d3136";
+      ctx.font = "600 18px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
+      ctx.fillText(`Venda: #${venda.id}  |  ${venda.identificacao || "Balcão"}`, 36, y);
+      y += 28;
+      ctx.fillText(`Data: ${formatarDataBR(dataRef)} às ${formatarHora(dataRef)}`, 36, y);
+      y += 26;
+
+      ctx.strokeStyle = "#d1d5db";
+      ctx.beginPath();
+      ctx.moveTo(36, y);
+      ctx.lineTo(canvas.width - 36, y);
+      ctx.stroke();
+      y += 30;
+
+      itensAtivos.forEach(i => {
+        const qtd = Number(i.quantidade || 1);
+        const totItem = qtd * Number(i.preco_unitario || 0);
+        ctx.textAlign = "left";
+        ctx.fillStyle = "#2d3136";
+        ctx.font = "700 18px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
+        ctx.fillText(`${qtd}x ${i.nome_item}`.slice(0, 34), 36, y);
+        ctx.textAlign = "right";
+        ctx.fillText(formatarMoeda(totItem), canvas.width - 36, y);
+        y += 34;
+      });
+
+      y += 10;
+      ctx.beginPath();
+      ctx.moveTo(36, y);
+      ctx.lineTo(canvas.width - 36, y);
+      ctx.stroke();
+      y += 32;
+
+      const subtotal = calcularSubtotalComanda(venda);
+      const acrescimo = Number(venda.acrescimo || 0);
+      const desconto = Number(venda.desconto || 0);
+      const totalFinal = calcularTotalComanda(venda);
+
+      ctx.font = "600 18px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#2d3136";
+      ctx.fillText("Subtotal", 36, y);
+      ctx.textAlign = "right";
+      ctx.fillText(formatarMoeda(subtotal), canvas.width - 36, y);
+      y += 26;
+
+      if (acrescimo > 0) {
+        ctx.fillStyle = "#d91e24";
+        ctx.textAlign = "left";
+        ctx.fillText("Acréscimo", 36, y);
+        ctx.textAlign = "right";
+        ctx.fillText("+ " + formatarMoeda(acrescimo), canvas.width - 36, y);
+        y += 26;
+      }
+      if (desconto > 0) {
+        ctx.fillStyle = "#15803d";
+        ctx.textAlign = "left";
+        ctx.fillText("Desconto", 36, y);
+        ctx.textAlign = "right";
+        ctx.fillText("- " + formatarMoeda(desconto), canvas.width - 36, y);
+        y += 26;
+      }
+
+      y += 6;
+      ctx.fillStyle = "#d91e24";
+      ctx.font = "900 24px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText("TOTAL", 36, y);
+      ctx.textAlign = "right";
+      ctx.fillText(formatarMoeda(totalFinal), canvas.width - 36, y);
+      y += 36;
+
+      ctx.fillStyle = "#2d3136";
+      ctx.font = "600 17px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
+      pags.forEach(p => {
+        ctx.textAlign = "left";
+        ctx.fillText(`Pagamento: ${p.forma_pagamento}`, 36, y);
+        ctx.textAlign = "right";
+        ctx.fillText(formatarMoeda(p.valor_aplicado), canvas.width - 36, y);
+        y += 26;
+      });
+      prazos.forEach(vp => {
+        ctx.textAlign = "left";
+        ctx.fillText(`À prazo: ${vp.cliente_nome}`, 36, y);
+        ctx.textAlign = "right";
+        ctx.fillText(formatarMoeda(vp.valor_original), canvas.width - 36, y);
+        y += 26;
+      });
+
+      y += 24;
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#646970";
+      ctx.font = "700 18px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
+      ctx.fillText("Obrigado pela preferência!", canvas.width / 2, y);
+
+      const a = document.createElement("a");
+      a.href = canvas.toDataURL("image/png");
+      a.download = nomeArquivo;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    }
+
+    function limparTextoRawBTGestao(texto) {
+      return (texto || "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^\x20-\x7E\n]/g, "");
+    }
+
+    function imprimirReciboRawBT() {
+      if (!reciboVendaAtual) return;
+      const v = reciboVendaAtual;
+      const dataRef = v.fechada_em || v.aberta_em;
+      const itensAtivos = (v.comanda_itens || [])
+        .filter(i => i.status_cozinha !== "cancelado")
+        .sort((a, b) => a.id - b.id);
+
+      const linhas = [
+        { texto: "BENDITO SABOR", align: 1, style: 0x38 },
+        { texto: "COMPROVANTE DE VENDA", align: 1, style: 0x08 },
+        { texto: "Sem valor fiscal", align: 1, style: 0x00 },
+        { texto: "--------------------------------", align: 0, style: 0x00 },
+        { texto: `Venda: #${v.id} - ${v.identificacao || "Balcao"}`, align: 0, style: 0x08 },
+        { texto: `Data: ${formatarDataBR(dataRef)} ${formatarHora(dataRef)}`, align: 0, style: 0x00 },
+        { texto: "--------------------------------", align: 0, style: 0x00 }
+      ];
+
+      itensAtivos.forEach(i => {
+        const qtd = Number(i.quantidade || 1);
+        const totItem = qtd * Number(i.preco_unitario || 0);
+        linhas.push({ texto: `${qtd}x ${i.nome_item}`, align: 0, style: 0x08 });
+        linhas.push({ texto: `   ${formatarMoeda(totItem)}`, align: 2, style: 0x00 });
+      });
+
+      const subtotal = calcularSubtotalComanda(v);
+      const acrescimo = Number(v.acrescimo || 0);
+      const desconto = Number(v.desconto || 0);
+      const totalFinal = calcularTotalComanda(v);
+
+      linhas.push({ texto: "--------------------------------", align: 0, style: 0x00 });
+      linhas.push({ texto: `Subtotal: ${formatarMoeda(subtotal)}`, align: 2, style: 0x00 });
+      if (acrescimo > 0) linhas.push({ texto: `Acrescimo: +${formatarMoeda(acrescimo)}`, align: 2, style: 0x00 });
+      if (desconto > 0) linhas.push({ texto: `Desconto: -${formatarMoeda(desconto)}`, align: 2, style: 0x00 });
+      linhas.push({ texto: `TOTAL: ${formatarMoeda(totalFinal)}`, align: 2, style: 0x18 });
+      linhas.push({ texto: "--------------------------------", align: 0, style: 0x00 });
+
+      (v.pagamentos || []).forEach(p => {
+        linhas.push({ texto: `${p.forma_pagamento}: ${formatarMoeda(p.valor_aplicado)}`, align: 0, style: 0x00 });
+        if (Number(p.troco || 0) > 0) {
+          linhas.push({ texto: `Troco: ${formatarMoeda(p.troco)}`, align: 0, style: 0x00 });
+        }
+      });
+      (v.vendas_prazo || []).forEach(vp => {
+        linhas.push({ texto: `A prazo (${vp.cliente_nome}): ${formatarMoeda(vp.valor_original)}`, align: 0, style: 0x00 });
+      });
+
+      linhas.push({ texto: "--------------------------------", align: 0, style: 0x00 });
+      linhas.push({ texto: "Obrigado pela preferencia!", align: 1, style: 0x08 });
+
+      const bytes = [0x1B, 0x40];
+      linhas.forEach(linha => {
+        bytes.push(0x1B, 0x61, linha.align || 0);
+        bytes.push(0x1B, 0x21, linha.style || 0x00);
+        const textoLimpo = limparTextoRawBTGestao(linha.texto) + "\n";
+        for (let i = 0; i < textoLimpo.length; i++) {
+          bytes.push(textoLimpo.charCodeAt(i));
+        }
+      });
+      bytes.push(0x1B, 0x21, 0x00, 0x0A, 0x0A);
+
+      let binario = "";
+      for (let i = 0; i < bytes.length; i++) binario += String.fromCharCode(bytes[i]);
+      const base64 = btoa(binario);
+      window.location.href = `intent:base64,${base64}#Intent;scheme=rawbt;package=ru.a402d.rawbtprinter;end;`;
     }
 
     async function estornarPagamentoVenda(id) {
