@@ -98,10 +98,39 @@
       border-radius: 10px;
       box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
     }
+    .ajustes-caixa-box {
+      background: #f9fafb;
+      border: 1px solid var(--borda);
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    .ajustes-resumo-linha {
+      font-size: 0.86rem;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+    .chart-wrap {
+      position: relative;
+      width: 100%;
+      height: 320px;
+      margin: 14px 0 18px;
+      background: #ffffff;
+      border: 1px solid var(--borda);
+      border-radius: 12px;
+      padding: 12px;
+    }
+    @media (max-width: 600px) {
+      .chart-wrap {
+        height: 260px;
+        padding: 8px;
+      }
+    }
   </style>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrious@4.0.2/dist/qrious.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="config.js"></script>
 </head>
 <body>
@@ -151,6 +180,7 @@
         <li><strong>Vendas a Prazo:</strong> agora é possível receber na forma À prazo informando nome, telefone e CPF, com controle de recebimento na nova aba A Prazo.</li>
         <li><strong>Importação do Delivery:</strong> lance na aba Delivery a quantidade de vendas e os valores por forma de pagamento para somar no ticket médio e nos relatórios.</li>
         <li><strong>Cardápio Digital:</strong> configure fotos, sabores/complementos e o aviso de itens em falta na aba Cardápio Digital para o QR Code das mesas.</li>
+        <li><strong>Acréscimo e Desconto no Caixa + Novos Relatórios:</strong> informe acréscimo ou desconto na hora do recebimento e acompanhe vendas por item e gráficos de picos de movimento (dia a dia e hora a hora).</li>
       </ul>
     </div>
 
@@ -406,6 +436,8 @@
         <button class="subtab-btn ativo" onclick="abrirSubRelatorio('relMensalBox', this)">Relatório Mensal (Formato Oficial)</button>
         <button class="subtab-btn" onclick="abrirSubRelatorio('relPeriodoBox', this)">Relatório por Período</button>
         <button class="subtab-btn" onclick="abrirSubRelatorio('relComparativoBox', this)">Comparativo Mês A vs Mês B</button>
+        <button class="subtab-btn" onclick="abrirSubRelatorio('relPorItemBox', this)">Vendas por Item</button>
+        <button class="subtab-btn" onclick="abrirSubRelatorio('relMovimentoBox', this)">Movimento e Picos</button>
       </div>
 
       <!-- SUB-ABA A: RELATORIO MENSAL OFICIAL (FORMATO PDF ANEXADO) -->
@@ -694,6 +726,137 @@
                 </tr>
               </thead>
               <tbody id="tabelaCompDespFormas"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUB-ABA D: RELATORIO DE VENDAS POR ITEM -->
+      <div id="relPorItemBox" class="hidden">
+        <div class="card">
+          <h2>Relatório de Vendas por Item</h2>
+          <p style="font-size:0.86rem; color:var(--muted); margin-bottom:12px;">
+            Filtre um período e escolha um item específico (ou todos os itens) para acompanhar quantidade vendida, faturamento e evolução dia a dia.
+          </p>
+          <div class="form-row">
+            <div class="field" style="max-width:185px;">
+              <label for="itemDataIni">Data inicial</label>
+              <input type="date" id="itemDataIni">
+            </div>
+            <div class="field" style="max-width:185px;">
+              <label for="itemDataFim">Data final</label>
+              <input type="date" id="itemDataFim">
+            </div>
+            <div class="field">
+              <label for="filtroItemRelatorio">Item do Cardápio</label>
+              <select id="filtroItemRelatorio"></select>
+            </div>
+            <button class="btn" onclick="carregarRelatorioPorItem()">Filtrar</button>
+            <button class="btn btn-claro no-print" onclick="window.print()">Imprimir</button>
+          </div>
+
+          <div class="grid-cards">
+            <div class="kpi laranja"><span>Qtd. Total Vendida</span><strong id="itemKpiQtd">0</strong></div>
+            <div class="kpi verde"><span>Total Faturado</span><strong id="itemKpiTotal">R$ 0,00</strong></div>
+            <div class="kpi"><span>Preço Médio</span><strong id="itemKpiMedio">R$ 0,00</strong></div>
+            <div class="kpi"><span>Pedidos / Comandas</span><strong id="itemKpiPedidos">0</strong></div>
+          </div>
+
+          <h3 id="tituloTabelaItemPrincipal">Resumo de Vendas</h3>
+          <div class="table-wrap" style="margin-bottom:18px;">
+            <table>
+              <thead id="theadItemPrincipal"></thead>
+              <tbody id="tbodyItemPrincipal"></tbody>
+            </table>
+          </div>
+
+          <div id="boxDetalheItemEspecifico" class="hidden">
+            <h3>Lançamentos Detalhados do Item no Período</h3>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Data e Hora</th>
+                    <th>Unidade</th>
+                    <th>Qtd.</th>
+                    <th>Preço Unit.</th>
+                    <th>Total</th>
+                  </tr>
+                </thead>
+                <tbody id="tbodyItemLancamentos"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUB-ABA E: RELATORIO DE MOVIMENTO E PICOS DE VENDA -->
+      <div id="relMovimentoBox" class="hidden">
+        <div class="card">
+          <h2>Relatório de Movimento e Picos de Venda</h2>
+          <p style="font-size:0.86rem; color:var(--muted); margin-bottom:12px;">
+            Veja o gráfico em colunas para identificar rapidamente os dias de maior venda em um período ou os horários de maior movimento em um dia específico.
+          </p>
+
+          <div class="form-row">
+            <div class="field" style="max-width:240px;">
+              <label for="movModo">Tipo de análise</label>
+              <select id="movModo" onchange="alternarModoMovimento()">
+                <option value="periodo">Por Período (Dia a Dia)</option>
+                <option value="dia">Por Dia (Hora a Hora)</option>
+              </select>
+            </div>
+
+            <div id="wrapMovDataIni" class="field" style="max-width:180px;">
+              <label for="movDataIni">Data inicial</label>
+              <input type="date" id="movDataIni">
+            </div>
+            <div id="wrapMovDataFim" class="field" style="max-width:180px;">
+              <label for="movDataFim">Data final</label>
+              <input type="date" id="movDataFim">
+            </div>
+            <div id="wrapMovDataDia" class="field hidden" style="max-width:190px;">
+              <label for="movDataDia">Dia específico</label>
+              <input type="date" id="movDataDia">
+            </div>
+
+            <div class="field" style="max-width:210px;">
+              <label for="movMetrica">Exibir no gráfico</label>
+              <select id="movMetrica" onchange="carregarRelatorioMovimento()">
+                <option value="valor">Faturamento (R$)</option>
+                <option value="qtd">Quantidade de Vendas</option>
+              </select>
+            </div>
+
+            <button class="btn" onclick="carregarRelatorioMovimento()">Gerar Gráfico</button>
+            <button class="btn btn-claro no-print" onclick="window.print()">Imprimir</button>
+          </div>
+
+          <div class="grid-cards">
+            <div class="kpi vermelho"><span id="movLblPico">Dia de Pico</span><strong id="movKpiPico">-</strong></div>
+            <div class="kpi verde"><span>Total Vendido</span><strong id="movKpiTotal">R$ 0,00</strong></div>
+            <div class="kpi laranja"><span>Qtd. de Vendas</span><strong id="movKpiQtd">0</strong></div>
+            <div class="kpi"><span id="movLblMedia">Média por Dia Ativo</span><strong id="movKpiMedia">R$ 0,00</strong></div>
+          </div>
+
+          <p id="movNotaExtra" style="font-size:0.84rem; color:var(--muted); margin-bottom:8px;"></p>
+
+          <div class="chart-wrap">
+            <canvas id="graficoMovimento"></canvas>
+          </div>
+
+          <h3 id="movTituloTabela">Detalhamento Dia a Dia</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th id="movColPeriodo">Data</th>
+                  <th>Qtd. Vendas</th>
+                  <th>Total Vendido</th>
+                  <th>Participação (%)</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyMovimento"></tbody>
             </table>
           </div>
         </div>
@@ -994,8 +1157,23 @@
 
       <div class="card">
         <h2>Receber Pagamento</h2>
+
+        <div class="ajustes-caixa-box">
+          <div class="form-row" style="margin-bottom:0;">
+            <div class="field">
+              <label for="caixaAcrescimo">Acréscimo (R$)</label>
+              <input type="number" id="caixaAcrescimo" step="0.01" min="0" value="0" placeholder="0,00" oninput="atualizarAjustesCaixaModal()" onchange="salvarAjustesCaixaNoBanco()">
+            </div>
+            <div class="field">
+              <label for="caixaDesconto">Desconto (R$)</label>
+              <input type="number" id="caixaDesconto" step="0.01" min="0" value="0" placeholder="0,00" oninput="atualizarAjustesCaixaModal()" onchange="salvarAjustesCaixaNoBanco()">
+            </div>
+          </div>
+          <div id="resumoAjustesCaixa" class="ajustes-resumo-linha"></div>
+        </div>
+
         <div class="grid-cards" style="margin-bottom:12px;">
-          <div class="kpi"><span>Total da Conta</span><strong id="pagTotal">R$ 0,00</strong></div>
+          <div class="kpi"><span>Total Final</span><strong id="pagTotal">R$ 0,00</strong></div>
           <div class="kpi verde"><span>Já Pago</span><strong id="pagPago">R$ 0,00</strong></div>
           <div class="kpi laranja"><span>Falta Pagar</span><strong id="pagFalta">R$ 0,00</strong></div>
         </div>
@@ -1149,7 +1327,7 @@
     }
 
     function abrirSubRelatorio(idBox, btn) {
-      ["relMensalBox", "relPeriodoBox", "relComparativoBox"].forEach(id => {
+      ["relMensalBox", "relPeriodoBox", "relComparativoBox", "relPorItemBox", "relMovimentoBox"].forEach(id => {
         document.getElementById(id).classList.add("hidden");
       });
       document.querySelectorAll(".subtab-btn").forEach(b => b.classList.remove("ativo"));
@@ -1159,6 +1337,8 @@
       if (idBox === "relMensalBox") carregarRelatorioMensal();
       if (idBox === "relPeriodoBox") carregarRelatorioPeriodo();
       if (idBox === "relComparativoBox") carregarComparativo();
+      if (idBox === "relPorItemBox") iniciarRelatorioPorItem();
+      if (idBox === "relMovimentoBox") carregarRelatorioMovimento();
     }
 
     function iniciarGestao() {
@@ -1176,6 +1356,11 @@
       document.getElementById("filtroMes").value = mesAtual;
       document.getElementById("perDataIni").value = `${mesAtual}-01`;
       document.getElementById("perDataFim").value = hoje;
+      document.getElementById("itemDataIni").value = `${mesAtual}-01`;
+      document.getElementById("itemDataFim").value = hoje;
+      document.getElementById("movDataIni").value = `${mesAtual}-01`;
+      document.getElementById("movDataFim").value = hoje;
+      document.getElementById("movDataDia").value = hoje;
       document.getElementById("compMesA").value = mesAnterior;
       document.getElementById("compMesB").value = mesAtual;
 
@@ -1205,7 +1390,7 @@
 
     // Controle da notificacao de novidades
     // Sempre que atualizar o aviso, troque "v1" para "v2", "v3"... para reaparecer para todos
-    const VERSAO_NOTIFICACAO = "v2";
+    const VERSAO_NOTIFICACAO = "v3";
 
     function verificarNotificacaoGestao() {
       const jaViu = localStorage.getItem("notif_gestao_lida");
@@ -1219,10 +1404,17 @@
       document.getElementById("boxNotificacaoGestao").classList.add("hidden");
     }
 
-    function calcularTotalComanda(comanda) {
+    function calcularSubtotalComanda(comanda) {
       return (comanda.comanda_itens || [])
         .filter(i => i.status_cozinha !== "cancelado")
         .reduce((acc, i) => acc + Number(i.preco_unitario) * Number(i.quantidade), 0);
+    }
+
+    function calcularTotalComanda(comanda) {
+      const subtotal = calcularSubtotalComanda(comanda);
+      const acrescimo = Number(comanda.acrescimo || 0);
+      const desconto = Number(comanda.desconto || 0);
+      return Math.max(0, Number((subtotal + acrescimo - desconto).toFixed(2)));
     }
 
     // ============================================================
@@ -1302,7 +1494,11 @@
                 <tr>
                   <td>${formatarHora(c.fechada_em)}</td>
                   <td><strong>${c.identificacao || "Comanda #" + c.id}</strong></td>
-                  <td><strong>${formatarMoeda(total)}</strong></td>
+                  <td>
+                    <strong>${formatarMoeda(total)}</strong>
+                    ${Number(c.acrescimo || 0) > 0 ? `<br><small style="color:var(--vermelho);">+ Acrésc: ${formatarMoeda(c.acrescimo)}</small>` : ""}
+                    ${Number(c.desconto || 0) > 0 ? `<br><small style="color:var(--verde);">- Desc: ${formatarMoeda(c.desconto)}</small>` : ""}
+                  </td>
                   <td>${resumoFormas}</td>
                   <td>
                     <button class="btn btn-laranja btn-sm" onclick="estornarPagamentoVenda(${c.id})">Corrigir Pagamento</button>
@@ -1377,18 +1573,16 @@
             `;
           }).join("");
 
-      totalAtualComanda = calcularTotalComanda(comanda);
+      const acrescimoAtual = Number(comanda.acrescimo || 0);
+      const descontoAtual = Number(comanda.desconto || 0);
+      document.getElementById("caixaAcrescimo").value = acrescimoAtual > 0 ? acrescimoAtual.toFixed(2) : "";
+      document.getElementById("caixaDesconto").value = descontoAtual > 0 ? descontoAtual.toFixed(2) : "";
+
       const pagoReal = (comanda.pagamentos || []).reduce((acc, p) => acc + Number(p.valor_aplicado), 0);
       const pagoPrazo = (comanda.vendas_prazo || []).reduce((acc, vp) => acc + Number(vp.valor_original || 0), 0);
       totalPagoAtual = Number((pagoReal + pagoPrazo).toFixed(2));
-      const falta = Math.max(0, Number((totalAtualComanda - totalPagoAtual).toFixed(2)));
 
-      document.getElementById("pagTotal").textContent = formatarMoeda(totalAtualComanda);
-      document.getElementById("pagPago").textContent = formatarMoeda(totalPagoAtual);
-      document.getElementById("pagFalta").textContent = formatarMoeda(falta);
-      document.getElementById("valorPagamento").value = falta > 0 ? falta.toFixed(2) : "";
-
-      document.getElementById("btnZerarVaziaCaixa").classList.toggle("hidden", totalAtualComanda > 0);
+      atualizarAjustesCaixaModal();
       document.getElementById("btnReabrirDoCaixa").classList.toggle("hidden", comanda.status !== "fechada");
 
       const listaPag = document.getElementById("listaPagamentos");
@@ -1404,6 +1598,51 @@
       listaPag.innerHTML = partes.length > 0 ? "<strong>Lançamentos:</strong> " + partes.join(" | ") : "";
 
       aoMudarFormaCaixa();
+    }
+
+    function atualizarAjustesCaixaModal() {
+      const comanda = comandasCaixa.find(c => c.id === caixaComandaAtualId);
+      if (!comanda) return;
+
+      const subtotal = calcularSubtotalComanda(comanda);
+      const acrescimo = Math.max(0, Number(document.getElementById("caixaAcrescimo").value || 0));
+      const desconto = Math.max(0, Number(document.getElementById("caixaDesconto").value || 0));
+
+      totalAtualComanda = Math.max(0, Number((subtotal + acrescimo - desconto).toFixed(2)));
+      const falta = Math.max(0, Number((totalAtualComanda - totalPagoAtual).toFixed(2)));
+
+      document.getElementById("pagTotal").textContent = formatarMoeda(totalAtualComanda);
+      document.getElementById("pagPago").textContent = formatarMoeda(totalPagoAtual);
+      document.getElementById("pagFalta").textContent = formatarMoeda(falta);
+      document.getElementById("valorPagamento").value = falta > 0 ? falta.toFixed(2) : "";
+      document.getElementById("btnZerarVaziaCaixa").classList.toggle("hidden", totalAtualComanda > 0);
+
+      let txtAjuste = `Subtotal dos itens: ${formatarMoeda(subtotal)}`;
+      if (acrescimo > 0) txtAjuste += ` | Acréscimo: +${formatarMoeda(acrescimo)}`;
+      if (desconto > 0) txtAjuste += ` | Desconto: -${formatarMoeda(desconto)}`;
+      document.getElementById("resumoAjustesCaixa").textContent = txtAjuste;
+
+      calcularPreviewTroco();
+    }
+
+    async function salvarAjustesCaixaNoBanco() {
+      if (!caixaComandaAtualId) return;
+      const comanda = comandasCaixa.find(c => c.id === caixaComandaAtualId);
+      const acrescimo = Math.max(0, Number(document.getElementById("caixaAcrescimo").value || 0));
+      const desconto = Math.max(0, Number(document.getElementById("caixaDesconto").value || 0));
+
+      if (comanda) {
+        comanda.acrescimo = acrescimo;
+        comanda.desconto = desconto;
+      }
+
+      const { error } = await db.from("comandas")
+        .update({ acrescimo, desconto })
+        .eq("id", caixaComandaAtualId);
+
+      if (error && !String(error.message || "").includes("column")) {
+        alert("Erro ao salvar acréscimo/desconto: " + error.message);
+      }
     }
 
     function aoMudarFormaCaixa() {
@@ -1428,6 +1667,7 @@
 
     async function registrarPagamentoCaixa() {
       if (!caixaComandaAtualId) return;
+      await salvarAjustesCaixaNoBanco();
       const comanda = comandasCaixa.find(c => c.id === caixaComandaAtualId);
       const falta = Math.max(0, Number((totalAtualComanda - totalPagoAtual).toFixed(2)));
       if (falta <= 0) return alert("Não há valor pendente nesta comanda.");
@@ -2998,6 +3238,405 @@
             const diff = vb - va;
             return `<tr><td>${f}</td><td>${formatarMoeda(va)}</td><td>${formatarMoeda(vb)}</td><td class="${diff <= 0 ? "positivo" : "negativo"}">${diff > 0 ? "+" : ""}${formatarMoeda(diff)}</td></tr>`;
           }).join("");
+    }
+
+    // ============================================================
+    // 3D. RELATORIO DE VENDAS POR ITEM
+    // ============================================================
+    let filtroItensCarregado = false;
+
+    async function iniciarRelatorioPorItem() {
+      const sel = document.getElementById("filtroItemRelatorio");
+      if (!filtroItensCarregado || sel.options.length === 0) {
+        const [resCard, resHist] = await Promise.all([
+          db.from("cardapio").select("nome").order("nome"),
+          db.from("comanda_itens").select("nome_item").neq("status_cozinha", "cancelado").limit(2000)
+        ]);
+        const nomesSet = new Set();
+        (resCard.data || []).forEach(c => { if (c.nome) nomesSet.add(c.nome); });
+        (resHist.data || []).forEach(i => { if (i.nome_item) nomesSet.add(i.nome_item); });
+        const nomesOrd = Array.from(nomesSet).sort((a, b) => a.localeCompare(b, "pt-BR"));
+
+        sel.innerHTML = `<option value="__TODOS__">Todos os itens</option>` +
+          nomesOrd.map(n => `<option value="${n.replace(/"/g, "&quot;")}">${n}</option>`).join("");
+        filtroItensCarregado = true;
+      }
+      carregarRelatorioPorItem();
+    }
+
+    async function carregarRelatorioPorItem() {
+      const iniStr = document.getElementById("itemDataIni").value;
+      const fimStr = document.getElementById("itemDataFim").value;
+      const itemSel = document.getElementById("filtroItemRelatorio").value || "__TODOS__";
+
+      if (!iniStr || !fimStr) return alert("Selecione data inicial e data final.");
+      if (iniStr > fimStr) return alert("A data inicial deve ser menor ou igual à data final.");
+
+      const { inicio, fim } = intervaloPeriodoISO(iniStr, fimStr);
+      let query = db.from("comanda_itens")
+        .select("*")
+        .neq("status_cozinha", "cancelado")
+        .gte("criado_em", inicio)
+        .lte("criado_em", fim)
+        .order("criado_em", { ascending: false });
+
+      if (itemSel !== "__TODOS__") {
+        query = query.eq("nome_item", itemSel);
+      }
+
+      const { data, error } = await query;
+      if (error) return alert("Erro ao carregar relatório por item: " + error.message);
+
+      const itens = data || [];
+      let qtdTotal = 0;
+      let faturamentoTotal = 0;
+      const comandasSet = new Set();
+
+      itens.forEach(i => {
+        const q = Number(i.quantidade || 1);
+        const v = Number(i.preco_unitario || 0) * q;
+        qtdTotal += q;
+        faturamentoTotal += v;
+        if (i.comanda_id) comandasSet.add(i.comanda_id);
+      });
+
+      const precoMedio = qtdTotal > 0 ? faturamentoTotal / qtdTotal : 0;
+
+      document.getElementById("itemKpiQtd").textContent = String(qtdTotal);
+      document.getElementById("itemKpiTotal").textContent = formatarMoeda(faturamentoTotal);
+      document.getElementById("itemKpiMedio").textContent = formatarMoeda(precoMedio);
+      document.getElementById("itemKpiPedidos").textContent = String(comandasSet.size);
+
+      const thead = document.getElementById("theadItemPrincipal");
+      const tbody = document.getElementById("tbodyItemPrincipal");
+      const boxDetalhe = document.getElementById("boxDetalheItemEspecifico");
+
+      if (itemSel === "__TODOS__") {
+        document.getElementById("tituloTabelaItemPrincipal").textContent = "Ranking de Vendas por Item no Período";
+        boxDetalhe.classList.add("hidden");
+        thead.innerHTML = `<tr><th>Item</th><th>Unidade</th><th>Qtd. Vendida</th><th>Preço Médio</th><th>Total Faturado</th></tr>`;
+
+        const mapa = {};
+        itens.forEach(i => {
+          const chave = `${i.nome_item}||${i.unidade || "Unid"}`;
+          if (!mapa[chave]) mapa[chave] = { nome: i.nome_item, unidade: i.unidade || "Unid", qtd: 0, total: 0 };
+          const q = Number(i.quantidade || 1);
+          mapa[chave].qtd += q;
+          mapa[chave].total += Number(i.preco_unitario || 0) * q;
+        });
+
+        const lista = Object.values(mapa).sort((a, b) => b.qtd - a.qtd);
+        tbody.innerHTML = lista.length === 0
+          ? `<tr><td colspan="5" style="color:var(--muted);">Nenhum item vendido neste período.</td></tr>`
+          : lista.map(r => `
+              <tr>
+                <td><strong>${r.nome}</strong></td>
+                <td>${r.unidade}</td>
+                <td>${r.qtd}</td>
+                <td>${formatarMoeda(r.qtd > 0 ? r.total / r.qtd : 0)}</td>
+                <td><strong>${formatarMoeda(r.total)}</strong></td>
+              </tr>
+            `).join("");
+      } else {
+        document.getElementById("tituloTabelaItemPrincipal").textContent = `Evolução Dia a Dia - ${itemSel}`;
+        boxDetalhe.classList.remove("hidden");
+        thead.innerHTML = `<tr><th>Data</th><th>Pedidos</th><th>Qtd. Vendida</th><th>Total Faturado</th></tr>`;
+
+        const porDia = {};
+        itens.forEach(i => {
+          const dt = new Date(i.criado_em);
+          const diaKey = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+          if (!porDia[diaKey]) porDia[diaKey] = { qtd: 0, total: 0, pedidos: new Set() };
+          const q = Number(i.quantidade || 1);
+          porDia[diaKey].qtd += q;
+          porDia[diaKey].total += Number(i.preco_unitario || 0) * q;
+          if (i.comanda_id) porDia[diaKey].pedidos.add(i.comanda_id);
+        });
+
+        const diasOrd = Object.keys(porDia).sort().reverse();
+        tbody.innerHTML = diasOrd.length === 0
+          ? `<tr><td colspan="4" style="color:var(--muted);">Nenhuma venda registrada para "${itemSel}" neste período.</td></tr>`
+          : diasOrd.map(d => `
+              <tr>
+                <td><strong>${formatarDataBR(d)}</strong></td>
+                <td>${porDia[d].pedidos.size}</td>
+                <td>${porDia[d].qtd}</td>
+                <td><strong>${formatarMoeda(porDia[d].total)}</strong></td>
+              </tr>
+            `).join("");
+
+        document.getElementById("tbodyItemLancamentos").innerHTML = itens.length === 0
+          ? `<tr><td colspan="5" style="color:var(--muted);">Sem lançamentos neste período.</td></tr>`
+          : itens.map(i => {
+              const q = Number(i.quantidade || 1);
+              const unit = Number(i.preco_unitario || 0);
+              return `
+                <tr>
+                  <td>${formatarDataBR(i.criado_em)} às ${formatarHora(i.criado_em)}</td>
+                  <td>${i.unidade || "Unid"}</td>
+                  <td>${q}</td>
+                  <td>${formatarMoeda(unit)}</td>
+                  <td><strong>${formatarMoeda(unit * q)}</strong></td>
+                </tr>
+              `;
+            }).join("");
+      }
+    }
+
+    // ============================================================
+    // 3E. RELATORIO DE MOVIMENTO E PICOS DE VENDA (GRAFICO COLUNAS)
+    // ============================================================
+    let chartMovimentoInst = null;
+
+    function alternarModoMovimento() {
+      const modo = document.getElementById("movModo").value;
+      const ehDia = modo === "dia";
+      document.getElementById("wrapMovDataIni").classList.toggle("hidden", ehDia);
+      document.getElementById("wrapMovDataFim").classList.toggle("hidden", ehDia);
+      document.getElementById("wrapMovDataDia").classList.toggle("hidden", !ehDia);
+      carregarRelatorioMovimento();
+    }
+
+    function listarDiasNoIntervalo(iniStr, fimStr) {
+      const lista = [];
+      const [yi, mi, di] = iniStr.split("-").map(Number);
+      const [yf, mf, df] = fimStr.split("-").map(Number);
+      const cur = new Date(yi, mi - 1, di);
+      const end = new Date(yf, mf - 1, df);
+      let limite = 0;
+      while (cur <= end && limite < 185) {
+        const y = cur.getFullYear();
+        const m = String(cur.getMonth() + 1).padStart(2, "0");
+        const d = String(cur.getDate()).padStart(2, "0");
+        lista.push(`${y}-${m}-${d}`);
+        cur.setDate(cur.getDate() + 1);
+        limite++;
+      }
+      return lista;
+    }
+
+    function renderizarGraficoMovimento(labels, valores, metrica) {
+      if (typeof Chart === "undefined") return;
+      const ctx = document.getElementById("graficoMovimento").getContext("2d");
+      if (chartMovimentoInst) {
+        chartMovimentoInst.destroy();
+      }
+
+      const maxVal = Math.max(0, ...valores);
+      const coresFundo = valores.map(v => (v > 0 && v === maxVal) ? "#d91e24" : "#facc15");
+      const coresBorda = valores.map(v => (v > 0 && v === maxVal) ? "#b3161b" : "#2d3136");
+
+      chartMovimentoInst = new Chart(ctx, {
+        type: "bar",
+        data: {
+          labels,
+          datasets: [{
+            label: metrica === "valor" ? "Faturamento (R$)" : "Qtd. de Vendas",
+            data: valores,
+            backgroundColor: coresFundo,
+            borderColor: coresBorda,
+            borderWidth: 1.5,
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: function(context) {
+                  const v = Number(context.raw || 0);
+                  return metrica === "valor"
+                    ? `Faturamento: ${formatarMoeda(v)}`
+                    : `Vendas: ${v}`;
+                }
+              }
+            }
+          },
+          scales: {
+            y: {
+              beginAtZero: true,
+              ticks: {
+                callback: function(value) {
+                  return metrica === "valor" ? "R$ " + value : value;
+                }
+              }
+            }
+          }
+        }
+      });
+    }
+
+    async function carregarRelatorioMovimento() {
+      const modo = document.getElementById("movModo").value;
+      const metrica = document.getElementById("movMetrica").value;
+      const notaEl = document.getElementById("movNotaExtra");
+
+      if (modo === "periodo") {
+        const iniStr = document.getElementById("movDataIni").value;
+        const fimStr = document.getElementById("movDataFim").value;
+        if (!iniStr || !fimStr) return alert("Selecione data inicial e data final.");
+        if (iniStr > fimStr) return alert("A data inicial deve ser menor ou igual à data final.");
+
+        const { inicio, fim } = intervaloPeriodoISO(iniStr, fimStr);
+        const [resPag, resDeliv] = await Promise.all([
+          db.from("pagamentos").select("*").gte("pago_em", inicio).lte("pago_em", fim),
+          db.from("delivery_importacoes").select("*").gte("data", iniStr).lte("data", fimStr)
+        ]);
+
+        const dias = listarDiasNoIntervalo(iniStr, fimStr);
+        const mapa = {};
+        dias.forEach(d => mapa[d] = { valor: 0, comandas: new Set(), qtdDeliv: 0 });
+
+        (resPag.data || []).forEach(p => {
+          if (p.forma_pagamento === "Doação") return;
+          const dt = new Date(p.pago_em);
+          const key = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+          if (!mapa[key]) return;
+          mapa[key].valor += Number(p.valor_aplicado || 0);
+          if (p.comanda_id) mapa[key].comandas.add(p.comanda_id);
+        });
+
+        (resDeliv.data || []).forEach(d => {
+          if (!mapa[d.data]) return;
+          mapa[d.data].valor += totalRealDelivery(d);
+          mapa[d.data].qtdDeliv += Number(d.qtd_vendas || 0);
+        });
+
+        const linhas = dias.map(d => {
+          const obj = mapa[d];
+          const qtd = obj.comandas.size + obj.qtdDeliv;
+          const [ano, mes, dia] = d.split("-");
+          return {
+            key: d,
+            labelCurto: `${dia}/${mes}`,
+            labelCompleto: `${dia}/${mes}/${ano}`,
+            valor: Number(obj.valor.toFixed(2)),
+            qtd
+          };
+        });
+
+        const totalValor = linhas.reduce((a, l) => a + l.valor, 0);
+        const totalQtd = linhas.reduce((a, l) => a + l.qtd, 0);
+        const diasAtivos = linhas.filter(l => l.valor > 0 || l.qtd > 0);
+        const mediaAtiva = diasAtivos.length > 0 ? totalValor / diasAtivos.length : 0;
+
+        const pico = [...linhas].sort((a, b) => (metrica === "valor" ? b.valor - a.valor : b.qtd - a.qtd))[0];
+        const temMov = pico && (metrica === "valor" ? pico.valor > 0 : pico.qtd > 0);
+
+        document.getElementById("movLblPico").textContent = "Dia de Pico";
+        document.getElementById("movKpiPico").textContent = temMov
+          ? `${pico.labelCurto} (${metrica === "valor" ? formatarMoeda(pico.valor) : pico.qtd + " vendas"})`
+          : "Sem vendas";
+        document.getElementById("movKpiTotal").textContent = formatarMoeda(totalValor);
+        document.getElementById("movKpiQtd").textContent = String(totalQtd);
+        document.getElementById("movLblMedia").textContent = "Média por Dia Ativo";
+        document.getElementById("movKpiMedia").textContent = formatarMoeda(mediaAtiva);
+        notaEl.textContent = "A barra em vermelho destaca o dia de maior pico no período selecionado (Salão + Delivery).";
+
+        renderizarGraficoMovimento(
+          linhas.map(l => l.labelCurto),
+          linhas.map(l => metrica === "valor" ? l.valor : l.qtd),
+          metrica
+        );
+
+        document.getElementById("movTituloTabela").textContent = "Detalhamento Dia a Dia no Período";
+        document.getElementById("movColPeriodo").textContent = "Data";
+        document.getElementById("tbodyMovimento").innerHTML = diasAtivos.length === 0
+          ? `<tr><td colspan="4" style="color:var(--muted);">Sem vendas registradas neste período.</td></tr>`
+          : diasAtivos.map(l => `
+              <tr>
+                <td><strong>${l.labelCompleto}</strong></td>
+                <td>${l.qtd}</td>
+                <td><strong>${formatarMoeda(l.valor)}</strong></td>
+                <td>${totalValor > 0 ? formatarPct((l.valor / totalValor) * 100) : "0,00%"}</td>
+              </tr>
+            `).join("");
+      } else {
+        // MODO POR DIA (HORA A HORA)
+        const diaStr = document.getElementById("movDataDia").value || hojeISO();
+        const { inicio, fim } = intervaloDiaISO(diaStr);
+
+        const [resPag, resDeliv] = await Promise.all([
+          db.from("pagamentos").select("*").gte("pago_em", inicio).lte("pago_em", fim),
+          db.from("delivery_importacoes").select("*").eq("data", diaStr)
+        ]);
+
+        const horas = [];
+        for (let h = 0; h < 24; h++) {
+          horas.push({ hora: h, valor: 0, comandas: new Set(), avulsos: 0 });
+        }
+
+        (resPag.data || []).forEach(p => {
+          if (p.forma_pagamento === "Doação") return;
+          const h = new Date(p.pago_em).getHours();
+          if (horas[h]) {
+            horas[h].valor += Number(p.valor_aplicado || 0);
+            if (p.comanda_id) horas[h].comandas.add(p.comanda_id);
+            else horas[h].avulsos++;
+          }
+        });
+
+        const delivsDia = resDeliv.data || [];
+        const totalDelivDia = delivsDia.reduce((a, d) => a + totalRealDelivery(d), 0);
+        const qtdDelivDia = delivsDia.reduce((a, d) => a + Number(d.qtd_vendas || 0), 0);
+
+        const horasComDados = horas.map(o => ({
+          hora: o.hora,
+          labelCurto: `${String(o.hora).padStart(2, "0")}h`,
+          labelCompleto: `${String(o.hora).padStart(2, "0")}:00 às ${String(o.hora).padStart(2, "0")}:59`,
+          valor: Number(o.valor.toFixed(2)),
+          qtd: o.comandas.size + o.avulsos
+        }));
+
+        const ativas = horasComDados.filter(h => h.valor > 0 || h.qtd > 0);
+        const horaIni = ativas.length > 0 ? Math.min(8, ativas[0].hora) : 8;
+        const horaFim = ativas.length > 0 ? Math.max(22, ativas[ativas.length - 1].hora) : 22;
+        const faixaExibida = horasComDados.filter(h => h.hora >= horaIni && h.hora <= horaFim);
+
+        const totalValor = horasComDados.reduce((a, h) => a + h.valor, 0);
+        const totalQtd = horasComDados.reduce((a, h) => a + h.qtd, 0);
+        const mediaHora = ativas.length > 0 ? totalValor / ativas.length : 0;
+
+        const pico = [...horasComDados].sort((a, b) => (metrica === "valor" ? b.valor - a.valor : b.qtd - a.qtd))[0];
+        const temMov = pico && (metrica === "valor" ? pico.valor > 0 : pico.qtd > 0);
+
+        document.getElementById("movLblPico").textContent = "Horário de Pico";
+        document.getElementById("movKpiPico").textContent = temMov
+          ? `${pico.labelCurto} (${metrica === "valor" ? formatarMoeda(pico.valor) : pico.qtd + " vendas"})`
+          : "Sem vendas";
+        document.getElementById("movKpiTotal").textContent = formatarMoeda(totalValor);
+        document.getElementById("movKpiQtd").textContent = String(totalQtd);
+        document.getElementById("movLblMedia").textContent = "Média por Hora Ativa";
+        document.getElementById("movKpiMedia").textContent = formatarMoeda(mediaHora);
+
+        let txtNota = `A barra em vermelho destaca o horário de maior movimento em ${formatarDataBR(diaStr)}.`;
+        if (totalDelivDia > 0) {
+          txtNota += ` Obs.: importações do Delivery neste dia (${qtdDelivDia} vendas, total de ${formatarMoeda(totalDelivDia)}) não possuem hora individual e não entram no gráfico por hora.`;
+        }
+        notaEl.textContent = txtNota;
+
+        renderizarGraficoMovimento(
+          faixaExibida.map(h => h.labelCurto),
+          faixaExibida.map(h => metrica === "valor" ? h.valor : h.qtd),
+          metrica
+        );
+
+        document.getElementById("movTituloTabela").textContent = `Detalhamento Hora a Hora - ${formatarDataBR(diaStr)}`;
+        document.getElementById("movColPeriodo").textContent = "Faixa de Horário";
+        document.getElementById("tbodyMovimento").innerHTML = ativas.length === 0
+          ? `<tr><td colspan="4" style="color:var(--muted);">Sem vendas no Caixa registradas neste dia.</td></tr>`
+          : ativas.map(h => `
+              <tr>
+                <td><strong>${h.labelCompleto}</strong></td>
+                <td>${h.qtd}</td>
+                <td><strong>${formatarMoeda(h.valor)}</strong></td>
+                <td>${totalValor > 0 ? formatarPct((h.valor / totalValor) * 100) : "0,00%"}</td>
+              </tr>
+            `).join("");
+      }
     }
 
     // ============================================================
