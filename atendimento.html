@@ -38,6 +38,10 @@
   </style>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#D91E24">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-512-maskable.png">
 </head>
 <body>
   <header class="topbar">
@@ -578,6 +582,13 @@
 
     carregarTela();
     setInterval(carregarTela, 8000);
+  </script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js');
+      });
+    }
   </script>
 </body>
 </html>
