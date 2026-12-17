@@ -126,76 +126,86 @@
         padding: 8px;
       }
     }
-    /* Estilo do Recibo / Cupom de Venda */
+    /* Estilo do Recibo / Cupom de Venda (compacto e alto contraste para 58mm) */
     .recibo-papel {
-      background: #fffdf7;
-      border: 1px solid var(--borda);
-      border-top: 6px solid var(--vermelho);
-      border-radius: 10px;
-      padding: 20px 18px;
-      max-width: 420px;
-      margin: 0 auto 16px;
-      color: var(--grafite);
-      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+      background: #ffffff;
+      border: 1px solid #d1d5db;
+      border-top: 5px solid var(--vermelho);
+      border-radius: 8px;
+      padding: 10px 10px;
+      max-width: 300px;
+      margin: 0 auto 12px;
+      color: #000000;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.08);
     }
     .recibo-topo {
       text-align: center;
-      padding-bottom: 12px;
-      border-bottom: 2px dashed var(--borda);
-      margin-bottom: 12px;
+      padding-bottom: 6px;
+      border-bottom: 2px dashed #000000;
+      margin-bottom: 6px;
     }
     .recibo-logo {
-      width: 68px;
-      height: 68px;
+      width: 56px;
+      height: 56px;
       border-radius: 50%;
       object-fit: cover;
-      border: 3px solid var(--amarelo);
-      background: var(--amarelo);
-      margin-bottom: 6px;
+      border: 2px solid #000000;
+      background: #ffffff;
+      margin-bottom: 4px;
     }
     .recibo-topo h3 {
       margin: 0;
-      font-size: 1.2rem;
+      font-size: 1.35rem;
       font-weight: 900;
-      color: var(--vermelho);
-      letter-spacing: 0.4px;
+      color: #000000;
+      letter-spacing: 0.3px;
+      line-height: 1.15;
     }
     .recibo-topo small {
       display: block;
-      color: var(--muted);
-      font-size: 0.78rem;
+      color: #000000;
+      font-size: 0.85rem;
+      font-weight: 700;
       margin-top: 2px;
     }
     .recibo-meta {
-      font-size: 0.85rem;
-      line-height: 1.5;
-      padding-bottom: 10px;
-      border-bottom: 1px dashed var(--borda);
-      margin-bottom: 10px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      line-height: 1.28;
+      padding-bottom: 6px;
+      border-bottom: 1px dashed #000000;
+      margin-bottom: 6px;
+      color: #000000;
     }
     .recibo-meta div {
       display: flex;
       justify-content: space-between;
-      gap: 8px;
+      gap: 6px;
+      margin-bottom: 1px;
     }
     .recibo-itens {
       width: 100%;
       border-collapse: collapse;
-      font-size: 0.84rem;
-      margin-bottom: 10px;
+      font-size: 0.96rem;
+      margin-bottom: 6px;
+      color: #000000;
     }
     .recibo-itens th {
       text-align: left;
-      font-size: 0.75rem;
-      color: var(--muted);
+      font-size: 0.84rem;
+      font-weight: 900;
+      color: #000000;
       text-transform: uppercase;
-      padding: 4px 2px;
-      border-bottom: 1px solid var(--borda);
+      padding: 3px 2px;
+      border-bottom: 2px solid #000000;
     }
     .recibo-itens td {
-      padding: 6px 2px;
-      border-bottom: 1px dotted #e5e7eb;
+      padding: 4px 2px;
+      border-bottom: 1px dashed #9ca3af;
       vertical-align: top;
+      font-weight: 700;
+      line-height: 1.2;
+      color: #000000;
     }
     .recibo-itens th:last-child,
     .recibo-itens td:last-child {
@@ -203,41 +213,50 @@
       white-space: nowrap;
     }
     .recibo-totais {
-      border-top: 1px dashed var(--borda);
-      border-bottom: 1px dashed var(--borda);
-      padding: 10px 0;
-      margin-bottom: 10px;
-      font-size: 0.88rem;
+      border-top: 2px dashed #000000;
+      border-bottom: 2px dashed #000000;
+      padding: 6px 0;
+      margin-bottom: 6px;
+      font-size: 0.98rem;
+      font-weight: 700;
+      color: #000000;
     }
     .recibo-linha-total {
       display: flex;
       justify-content: space-between;
-      margin-bottom: 4px;
+      gap: 6px;
+      margin-bottom: 2px;
+      line-height: 1.25;
     }
     .recibo-linha-total.destaque {
-      font-size: 1.12rem;
+      font-size: 1.35rem;
       font-weight: 900;
-      color: var(--vermelho);
-      margin-top: 6px;
+      color: #000000;
+      margin-top: 4px;
       margin-bottom: 0;
     }
     .recibo-pagamentos {
-      font-size: 0.84rem;
-      margin-bottom: 12px;
+      font-size: 0.94rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+      color: #000000;
     }
     .recibo-pagamentos strong.titulo-pag {
       display: block;
-      font-size: 0.76rem;
+      font-size: 0.85rem;
+      font-weight: 900;
       text-transform: uppercase;
-      color: var(--muted);
-      margin-bottom: 4px;
+      color: #000000;
+      margin-bottom: 2px;
     }
     .recibo-rodape {
       text-align: center;
-      border-top: 2px dashed var(--borda);
-      padding-top: 10px;
-      font-size: 0.8rem;
-      color: var(--muted);
+      border-top: 2px dashed #000000;
+      padding-top: 6px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: #000000;
+      line-height: 1.25;
     }
     .recibo-acoes {
       display: flex;
@@ -246,26 +265,42 @@
       justify-content: center;
     }
     @media print {
+      body.imprimindo-recibo {
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #ffffff !important;
+      }
       body.imprimindo-recibo > *:not(#modalReciboVenda) {
         display: none !important;
       }
       body.imprimindo-recibo #modalReciboVenda {
         position: static !important;
         display: block !important;
-        background: transparent !important;
+        background: #ffffff !important;
         padding: 0 !important;
+        margin: 0 !important;
       }
       body.imprimindo-recibo #modalReciboVenda .modal {
         box-shadow: none !important;
         border: none !important;
         max-width: 100% !important;
+        width: 100% !important;
         padding: 0 !important;
         margin: 0 !important;
+        background: #ffffff !important;
       }
       body.imprimindo-recibo .recibo-papel {
         box-shadow: none !important;
-        border: 1px solid #d1d5db !important;
-        margin: 0 auto !important;
+        border: none !important;
+        max-width: 100% !important;
+        width: 100% !important;
+        padding: 2px 3px !important;
+        margin: 0 !important;
+        background: #ffffff !important;
+        color: #000000 !important;
+      }
+      body.imprimindo-recibo .recibo-papel * {
+        color: #000000 !important;
       }
     }
   </style>
@@ -1733,14 +1768,14 @@
       const dataRef = venda.fechada_em || venda.aberta_em;
       document.getElementById("recNumero").textContent = `#${venda.id}`;
       document.getElementById("recIdentificacao").textContent = venda.identificacao || `Comanda #${venda.id}`;
-      document.getElementById("recDataHora").textContent = `${formatarDataBR(dataRef)} às ${formatarHora(dataRef)}`;
+      document.getElementById("recDataHora").textContent = `${formatarDataBR(dataRef)} ${formatarHora(dataRef)}`;
 
       const itensAtivos = (venda.comanda_itens || [])
         .filter(i => i.status_cozinha !== "cancelado")
         .sort((a, b) => a.id - b.id);
 
       document.getElementById("recTabelaItens").innerHTML = itensAtivos.length === 0
-        ? `<tr><td colspan="3" style="color:var(--muted);">Sem itens registrados.</td></tr>`
+        ? `<tr><td colspan="3">Sem itens registrados.</td></tr>`
         : itensAtivos.map(i => {
             const qtd = Number(i.quantidade || 1);
             const unit = Number(i.preco_unitario || 0);
@@ -1750,8 +1785,8 @@
                 <td><strong>${qtd}x</strong></td>
                 <td>
                   <strong>${i.nome_item}</strong>
-                  <small style="color:var(--muted); display:block;">${formatarMoeda(unit)} (${i.unidade || "Unid"})</small>
-                  ${i.observacao ? `<small style="color:#854d0e; display:block;">Obs: ${i.observacao}</small>` : ""}
+                  <small style="color:#000000; font-size:0.82rem; font-weight:600; display:block;">${formatarMoeda(unit)} (${i.unidade || "Unid"})</small>
+                  ${i.observacao ? `<small style="color:#000000; font-size:0.82rem; font-weight:700; display:block;">Obs: ${i.observacao}</small>` : ""}
                 </td>
                 <td><strong>${formatarMoeda(totItem)}</strong></td>
               </tr>
@@ -1765,10 +1800,10 @@
 
       let totaisHtml = `<div class="recibo-linha-total"><span>Subtotal</span><span>${formatarMoeda(subtotal)}</span></div>`;
       if (acrescimo > 0) {
-        totaisHtml += `<div class="recibo-linha-total" style="color:var(--vermelho);"><span>Acréscimo</span><span>+ ${formatarMoeda(acrescimo)}</span></div>`;
+        totaisHtml += `<div class="recibo-linha-total"><span>Acréscimo</span><span>+ ${formatarMoeda(acrescimo)}</span></div>`;
       }
       if (desconto > 0) {
-        totaisHtml += `<div class="recibo-linha-total" style="color:var(--verde);"><span>Desconto</span><span>- ${formatarMoeda(desconto)}</span></div>`;
+        totaisHtml += `<div class="recibo-linha-total"><span>Desconto</span><span>- ${formatarMoeda(desconto)}</span></div>`;
       }
       totaisHtml += `<div class="recibo-linha-total destaque"><span>TOTAL</span><span>${formatarMoeda(totalFinal)}</span></div>`;
       document.getElementById("recTotaisBox").innerHTML = totaisHtml;
@@ -1777,7 +1812,7 @@
       (venda.pagamentos || []).forEach(p => {
         let extra = "";
         if (Number(p.troco || 0) > 0) {
-          extra = ` <small style="color:var(--muted);">(Recebido: ${formatarMoeda(p.valor_recebido)} | Troco: ${formatarMoeda(p.troco)})</small>`;
+          extra = `<small style="display:block; color:#000000; font-size:0.82rem;">Recebido: ${formatarMoeda(p.valor_recebido)} | Troco: ${formatarMoeda(p.troco)}</small>`;
         }
         linhasPag.push(`<div class="recibo-linha-total"><span>${p.forma_pagamento}${extra}</span><strong>${formatarMoeda(p.valor_aplicado)}</strong></div>`);
       });
@@ -1787,7 +1822,7 @@
 
       document.getElementById("recListaPagamentos").innerHTML = linhasPag.length > 0
         ? linhasPag.join("")
-        : `<div style="color:var(--muted);">Sem lançamento de pagamento.</div>`;
+        : `<div>Sem lançamento de pagamento.</div>`;
 
       document.getElementById("modalReciboVenda").classList.add("aberto");
     }
@@ -1799,14 +1834,26 @@
 
     function imprimirReciboVenda() {
       if (!reciboVendaAtual) return;
+
+      // Injeta @page compacto (58mm, margem minima) apenas durante a impressao do recibo
+      let stylePage = document.getElementById("pageReciboStyle");
+      if (!stylePage) {
+        stylePage = document.createElement("style");
+        stylePage.id = "pageReciboStyle";
+        stylePage.textContent = "@page { size: 58mm auto; margin: 1mm; }";
+        document.head.appendChild(stylePage);
+      }
+
       document.body.classList.add("imprimindo-recibo");
       const limpar = () => {
         document.body.classList.remove("imprimindo-recibo");
+        const st = document.getElementById("pageReciboStyle");
+        if (st) st.remove();
         window.removeEventListener("afterprint", limpar);
       };
       window.addEventListener("afterprint", limpar);
       window.print();
-      setTimeout(() => document.body.classList.remove("imprimindo-recibo"), 1500);
+      setTimeout(limpar, 2000);
     }
 
     async function baixarReciboImagem() {
@@ -1818,7 +1865,7 @@
         try {
           const canvas = await html2canvas(el, {
             scale: 2,
-            backgroundColor: "#fffdf7",
+            backgroundColor: "#ffffff",
             useCORS: true,
             allowTaint: false
           });
@@ -1831,7 +1878,7 @@
           document.body.removeChild(a);
           return;
         } catch (err) {
-          // Se o navegador bloquear imagem local (file://), usa desenho direto em canvas
+          // Fallback direto em canvas caso o navegador bloqueie imagem local
         }
       }
 
@@ -1845,121 +1892,111 @@
       const pags = venda.pagamentos || [];
       const prazos = venda.vendas_prazo || [];
 
-      const altura = 380 + (itensAtivos.length * 40) + ((pags.length + prazos.length) * 28);
+      const altura = 290 + (itensAtivos.length * 36) + ((pags.length + prazos.length) * 28);
       const canvas = document.createElement("canvas");
-      canvas.width = 640;
-      canvas.height = Math.max(540, altura);
+      canvas.width = 480;
+      canvas.height = Math.max(400, altura);
       const ctx = canvas.getContext("2d");
 
-      ctx.fillStyle = "#fffdf7";
+      ctx.fillStyle = "#ffffff";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.fillStyle = "#d91e24";
-      ctx.fillRect(0, 0, canvas.width, 12);
 
       ctx.textAlign = "center";
-      ctx.fillStyle = "#d91e24";
-      ctx.font = "900 32px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
-      ctx.fillText("BENDITO SABOR", canvas.width / 2, 68);
-      ctx.fillStyle = "#646970";
-      ctx.font = "600 18px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
-      ctx.fillText("Comprovante de Venda - Sem Valor Fiscal", canvas.width / 2, 96);
+      ctx.fillStyle = "#000000";
+      ctx.font = "900 30px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
+      ctx.fillText("BENDITO SABOR", canvas.width / 2, 42);
+      ctx.font = "700 18px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
+      ctx.fillText("Comprovante de Venda - Sem Valor Fiscal", canvas.width / 2, 68);
 
-      let y = 135;
+      let y = 100;
       const dataRef = venda.fechada_em || venda.aberta_em;
       ctx.textAlign = "left";
-      ctx.fillStyle = "#2d3136";
-      ctx.font = "600 18px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
-      ctx.fillText(`Venda: #${venda.id}  |  ${venda.identificacao || "Balcão"}`, 36, y);
-      y += 28;
-      ctx.fillText(`Data: ${formatarDataBR(dataRef)} às ${formatarHora(dataRef)}`, 36, y);
+      ctx.font = "700 20px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
+      ctx.fillText(`Venda: #${venda.id}  |  ${venda.identificacao || "Balcão"}`, 18, y);
       y += 26;
+      ctx.fillText(`Data: ${formatarDataBR(dataRef)} ${formatarHora(dataRef)}`, 18, y);
+      y += 18;
 
-      ctx.strokeStyle = "#d1d5db";
+      ctx.strokeStyle = "#000000";
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(36, y);
-      ctx.lineTo(canvas.width - 36, y);
+      ctx.moveTo(18, y);
+      ctx.lineTo(canvas.width - 18, y);
       ctx.stroke();
-      y += 30;
+      y += 28;
 
       itensAtivos.forEach(i => {
         const qtd = Number(i.quantidade || 1);
         const totItem = qtd * Number(i.preco_unitario || 0);
         ctx.textAlign = "left";
-        ctx.fillStyle = "#2d3136";
-        ctx.font = "700 18px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
-        ctx.fillText(`${qtd}x ${i.nome_item}`.slice(0, 34), 36, y);
+        ctx.font = "800 20px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
+        ctx.fillText(`${qtd}x ${i.nome_item}`.slice(0, 26), 18, y);
         ctx.textAlign = "right";
-        ctx.fillText(formatarMoeda(totItem), canvas.width - 36, y);
-        y += 34;
+        ctx.fillText(formatarMoeda(totItem), canvas.width - 18, y);
+        y += 32;
       });
 
-      y += 10;
+      y += 4;
       ctx.beginPath();
-      ctx.moveTo(36, y);
-      ctx.lineTo(canvas.width - 36, y);
+      ctx.moveTo(18, y);
+      ctx.lineTo(canvas.width - 18, y);
       ctx.stroke();
-      y += 32;
+      y += 28;
 
       const subtotal = calcularSubtotalComanda(venda);
       const acrescimo = Number(venda.acrescimo || 0);
       const desconto = Number(venda.desconto || 0);
       const totalFinal = calcularTotalComanda(venda);
 
-      ctx.font = "600 18px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
+      ctx.font = "700 20px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
       ctx.textAlign = "left";
-      ctx.fillStyle = "#2d3136";
-      ctx.fillText("Subtotal", 36, y);
+      ctx.fillText("Subtotal", 18, y);
       ctx.textAlign = "right";
-      ctx.fillText(formatarMoeda(subtotal), canvas.width - 36, y);
+      ctx.fillText(formatarMoeda(subtotal), canvas.width - 18, y);
       y += 26;
 
       if (acrescimo > 0) {
-        ctx.fillStyle = "#d91e24";
         ctx.textAlign = "left";
-        ctx.fillText("Acréscimo", 36, y);
+        ctx.fillText("Acréscimo", 18, y);
         ctx.textAlign = "right";
-        ctx.fillText("+ " + formatarMoeda(acrescimo), canvas.width - 36, y);
+        ctx.fillText("+ " + formatarMoeda(acrescimo), canvas.width - 18, y);
         y += 26;
       }
       if (desconto > 0) {
-        ctx.fillStyle = "#15803d";
         ctx.textAlign = "left";
-        ctx.fillText("Desconto", 36, y);
+        ctx.fillText("Desconto", 18, y);
         ctx.textAlign = "right";
-        ctx.fillText("- " + formatarMoeda(desconto), canvas.width - 36, y);
+        ctx.fillText("- " + formatarMoeda(desconto), canvas.width - 18, y);
         y += 26;
       }
 
       y += 6;
-      ctx.fillStyle = "#d91e24";
-      ctx.font = "900 24px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
+      ctx.font = "900 28px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
       ctx.textAlign = "left";
-      ctx.fillText("TOTAL", 36, y);
+      ctx.fillText("TOTAL", 18, y);
       ctx.textAlign = "right";
-      ctx.fillText(formatarMoeda(totalFinal), canvas.width - 36, y);
-      y += 36;
+      ctx.fillText(formatarMoeda(totalFinal), canvas.width - 18, y);
+      y += 32;
 
-      ctx.fillStyle = "#2d3136";
-      ctx.font = "600 17px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
+      ctx.font = "700 19px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
       pags.forEach(p => {
         ctx.textAlign = "left";
-        ctx.fillText(`Pagamento: ${p.forma_pagamento}`, 36, y);
+        ctx.fillText(`Pgto: ${p.forma_pagamento}`, 18, y);
         ctx.textAlign = "right";
-        ctx.fillText(formatarMoeda(p.valor_aplicado), canvas.width - 36, y);
+        ctx.fillText(formatarMoeda(p.valor_aplicado), canvas.width - 18, y);
         y += 26;
       });
       prazos.forEach(vp => {
         ctx.textAlign = "left";
-        ctx.fillText(`À prazo: ${vp.cliente_nome}`, 36, y);
+        ctx.fillText(`À prazo: ${vp.cliente_nome}`, 18, y);
         ctx.textAlign = "right";
-        ctx.fillText(formatarMoeda(vp.valor_original), canvas.width - 36, y);
+        ctx.fillText(formatarMoeda(vp.valor_original), canvas.width - 18, y);
         y += 26;
       });
 
-      y += 24;
+      y += 16;
       ctx.textAlign = "center";
-      ctx.fillStyle = "#646970";
-      ctx.font = "700 18px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
+      ctx.font = "800 19px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
       ctx.fillText("Obrigado pela preferência!", canvas.width / 2, y);
 
       const a = document.createElement("a");
@@ -1987,19 +2024,24 @@
 
       const linhas = [
         { texto: "BENDITO SABOR", align: 1, style: 0x38 },
-        { texto: "COMPROVANTE DE VENDA", align: 1, style: 0x08 },
-        { texto: "Sem valor fiscal", align: 1, style: 0x00 },
+        { texto: "COMPROVANTE - SEM VALOR FISCAL", align: 1, style: 0x08 },
         { texto: "--------------------------------", align: 0, style: 0x00 },
-        { texto: `Venda: #${v.id} - ${v.identificacao || "Balcao"}`, align: 0, style: 0x08 },
-        { texto: `Data: ${formatarDataBR(dataRef)} ${formatarHora(dataRef)}`, align: 0, style: 0x00 },
+        { texto: `#${v.id} ${v.identificacao || "Balcao"} - ${formatarDataBR(dataRef)} ${formatarHora(dataRef)}`, align: 0, style: 0x08 },
         { texto: "--------------------------------", align: 0, style: 0x00 }
       ];
 
       itensAtivos.forEach(i => {
         const qtd = Number(i.quantidade || 1);
         const totItem = qtd * Number(i.preco_unitario || 0);
-        linhas.push({ texto: `${qtd}x ${i.nome_item}`, align: 0, style: 0x08 });
-        linhas.push({ texto: `   ${formatarMoeda(totItem)}`, align: 2, style: 0x00 });
+        const nomeTxt = `${qtd}x ${i.nome_item}`;
+        const valTxt = formatarMoeda(totItem);
+        if (nomeTxt.length + valTxt.length + 1 <= 32) {
+          const espacos = " ".repeat(32 - nomeTxt.length - valTxt.length);
+          linhas.push({ texto: `${nomeTxt}${espacos}${valTxt}`, align: 0, style: 0x18 });
+        } else {
+          linhas.push({ texto: nomeTxt, align: 0, style: 0x18 });
+          linhas.push({ texto: valTxt, align: 2, style: 0x08 });
+        }
       });
 
       const subtotal = calcularSubtotalComanda(v);
@@ -2008,23 +2050,22 @@
       const totalFinal = calcularTotalComanda(v);
 
       linhas.push({ texto: "--------------------------------", align: 0, style: 0x00 });
-      linhas.push({ texto: `Subtotal: ${formatarMoeda(subtotal)}`, align: 2, style: 0x00 });
-      if (acrescimo > 0) linhas.push({ texto: `Acrescimo: +${formatarMoeda(acrescimo)}`, align: 2, style: 0x00 });
-      if (desconto > 0) linhas.push({ texto: `Desconto: -${formatarMoeda(desconto)}`, align: 2, style: 0x00 });
+      linhas.push({ texto: `Subtotal: ${formatarMoeda(subtotal)}`, align: 2, style: 0x08 });
+      if (acrescimo > 0) linhas.push({ texto: `Acrescimo: +${formatarMoeda(acrescimo)}`, align: 2, style: 0x08 });
+      if (desconto > 0) linhas.push({ texto: `Desconto: -${formatarMoeda(desconto)}`, align: 2, style: 0x08 });
       linhas.push({ texto: `TOTAL: ${formatarMoeda(totalFinal)}`, align: 2, style: 0x18 });
       linhas.push({ texto: "--------------------------------", align: 0, style: 0x00 });
 
       (v.pagamentos || []).forEach(p => {
-        linhas.push({ texto: `${p.forma_pagamento}: ${formatarMoeda(p.valor_aplicado)}`, align: 0, style: 0x00 });
+        linhas.push({ texto: `${p.forma_pagamento}: ${formatarMoeda(p.valor_aplicado)}`, align: 0, style: 0x08 });
         if (Number(p.troco || 0) > 0) {
-          linhas.push({ texto: `Troco: ${formatarMoeda(p.troco)}`, align: 0, style: 0x00 });
+          linhas.push({ texto: `Troco: ${formatarMoeda(p.troco)}`, align: 0, style: 0x08 });
         }
       });
       (v.vendas_prazo || []).forEach(vp => {
-        linhas.push({ texto: `A prazo (${vp.cliente_nome}): ${formatarMoeda(vp.valor_original)}`, align: 0, style: 0x00 });
+        linhas.push({ texto: `A prazo (${vp.cliente_nome}): ${formatarMoeda(vp.valor_original)}`, align: 0, style: 0x08 });
       });
 
-      linhas.push({ texto: "--------------------------------", align: 0, style: 0x00 });
       linhas.push({ texto: "Obrigado pela preferencia!", align: 1, style: 0x08 });
 
       const bytes = [0x1B, 0x40];
@@ -2036,7 +2077,8 @@
           bytes.push(textoLimpo.charCodeAt(i));
         }
       });
-      bytes.push(0x1B, 0x21, 0x00, 0x0A, 0x0A);
+      // Apenas 1 linha extra no final para nao desperdicar bobina
+      bytes.push(0x1B, 0x21, 0x00, 0x0A);
 
       let binario = "";
       for (let i = 0; i < bytes.length; i++) binario += String.fromCharCode(bytes[i]);
