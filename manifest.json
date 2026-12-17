@@ -1,0 +1,32 @@
+{
+  "name": "Bendito Sabor - Sistema do Restaurante",
+  "short_name": "Bendito Sabor",
+  "description": "Sistema de atendimento, cozinha, gestão e cardápio digital do restaurante Bendito Sabor.",
+  "lang": "pt-BR",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#fffdf5",
+  "theme_color": "#D91E24",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
