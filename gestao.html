@@ -264,6 +264,32 @@
       flex-wrap: wrap;
       justify-content: center;
     }
+    /* Barra e controles do modal de exclusao de vendas do dia */
+    .excluir-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+      padding: 10px 12px;
+      background: #f9fafb;
+      border: 1px solid var(--borda);
+      border-radius: 10px;
+    }
+    .excluir-rodape {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--borda);
+      display: flex;
+      justify-content: space-between;
+      align-items: end;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .linha-excluir-selecionada {
+      background: #fef2f2;
+    }
     @media print {
       body.imprimindo-recibo {
         margin: 0 !important;
@@ -405,9 +431,12 @@
               Lançou a forma de pagamento errada? Clique em Corrigir Pagamento para estornar e lançar novamente direto aqui no Caixa, sem mexer nas mesas do Atendimento.
             </p>
           </div>
-          <div class="field" style="max-width:190px; flex:0 0 auto;">
-            <label for="filtroCaixaPagas">Data das vendas</label>
-            <input type="date" id="filtroCaixaPagas" onchange="carregarCaixa()">
+          <div style="display:flex; gap:8px; align-items:end; flex-wrap:wrap;">
+            <div class="field" style="max-width:190px; flex:0 0 auto;">
+              <label for="filtroCaixaPagas">Data das vendas</label>
+              <input type="date" id="filtroCaixaPagas" onchange="carregarCaixa()">
+            </div>
+            <button class="btn btn-vermelho btn-sm" onclick="abrirModalExcluirVendasDia()">Excluir Vendas de Hoje</button>
           </div>
         </div>
         <div class="table-wrap">
@@ -1499,9 +1528,64 @@
     </div>
   </div>
 
+  <!-- MODAL DE EXCLUSAO DE VENDAS DO DIA ATUAL -->
+  <div id="modalExcluirVendasDia" class="modal-bg">
+    <div class="modal" style="max-width:780px;">
+      <div class="modal-header">
+        <div>
+          <h2 style="margin:0;">Excluir Vendas do Dia Atual</h2>
+          <small id="subtituloExcluirDia" style="color:var(--muted);">Somente vendas finalizadas hoje</small>
+        </div>
+        <button class="btn btn-claro btn-sm" onclick="fecharModalExcluirVendasDia()">Fechar</button>
+      </div>
+
+      <div class="alerta-aviso" style="margin-bottom:12px;">
+        Atenção: esta ação remove permanentemente as vendas selecionadas (itens, pagamentos e registros a prazo ligados à venda) apenas do dia de hoje.
+      </div>
+
+      <div class="excluir-toolbar">
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+          <button id="btnToggleTodasVendas" class="btn btn-claro btn-sm" onclick="alternarSelecionarTodasVendas()">Selecionar Todas</button>
+          <span id="contadorExcluirVendas" style="font-size:0.88rem; font-weight:700; color:var(--grafite);">0 venda(s) selecionada(s)</span>
+        </div>
+        <button class="btn btn-claro btn-sm" onclick="abrirModalExcluirVendasDia()">Atualizar Lista</button>
+      </div>
+
+      <div class="table-wrap" style="max-height:340px; overflow-y:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:36px; text-align:center;">
+                <input type="checkbox" id="chkMasterExcluirVendas" onchange="alternarSelecionarTodasVendas(this.checked)" title="Selecionar todas">
+              </th>
+              <th>Hora</th>
+              <th>Mesa / Balcão</th>
+              <th>Itens</th>
+              <th>Total</th>
+              <th>Forma(s) de Pagamento</th>
+            </tr>
+          </thead>
+          <tbody id="tabelaExcluirVendasDia"></tbody>
+        </table>
+      </div>
+
+      <div class="excluir-rodape">
+        <div class="field" style="flex:1; min-width:220px; max-width:340px;">
+          <label for="senhaExcluirVendasDia">Senha especial de autorização (obrigatória)</label>
+          <input type="password" id="senhaExcluirVendasDia" inputmode="numeric" placeholder="Digite a senha especial do dia" onkeydown="if(event.key==='Enter') confirmarExclusaoVendasDia()">
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-claro" onclick="fecharModalExcluirVendasDia()">Cancelar</button>
+          <button class="btn btn-vermelho" onclick="confirmarExclusaoVendasDia()">Excluir Selecionadas</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script>
     let comandasCaixa = [];
     let vendasFinalizadasLista = [];
+    let vendasHojeExcluir = [];
     let reciboVendaAtual = null;
     let caixaComandaAtualId = null;
     let totalAtualComanda = 0;
@@ -2084,6 +2168,181 @@
       for (let i = 0; i < bytes.length; i++) binario += String.fromCharCode(bytes[i]);
       const base64 = btoa(binario);
       window.location.href = `intent:base64,${base64}#Intent;scheme=rawbt;package=ru.a402d.rawbtprinter;end;`;
+    }
+
+    // ============================================================
+    // EXCLUSAO DE VENDAS DO DIA ATUAL (COM SENHA ESPECIAL DO DIA)
+    // ============================================================
+    // Gera a senha especial do dia no formato DDMMAAAA (ex: 18122026)
+    function obterSenhaEspecialDoDia() {
+      const [ano, mes, dia] = hojeISO().split("-");
+      return `${dia}${mes}${ano}`;
+    }
+
+    async function abrirModalExcluirVendasDia() {
+      const hoje = hojeISO();
+      const { inicio, fim } = intervaloDiaISO(hoje);
+
+      document.getElementById("subtituloExcluirDia").textContent =
+        `Permitido somente para a data atual: ${formatarDataBR(hoje)}`;
+      document.getElementById("senhaExcluirVendasDia").value = "";
+      document.getElementById("chkMasterExcluirVendas").checked = false;
+
+      const { data, error } = await db.from("comandas")
+        .select("*, comanda_itens(*), pagamentos(*), vendas_prazo(*)")
+        .eq("status", "paga")
+        .gte("fechada_em", inicio)
+        .lte("fechada_em", fim)
+        .order("fechada_em", { ascending: false });
+
+      if (error) {
+        return alert("Erro ao carregar vendas de hoje: " + error.message);
+      }
+
+      vendasHojeExcluir = (data || []).filter(c =>
+        calcularTotalComanda(c) > 0 || (c.pagamentos || []).length > 0 || (c.vendas_prazo || []).length > 0
+      );
+
+      const tbody = document.getElementById("tabelaExcluirVendasDia");
+      if (vendasHojeExcluir.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" style="color:var(--muted);">Nenhuma venda finalizada hoje (${formatarDataBR(hoje)}).</td></tr>`;
+      } else {
+        tbody.innerHTML = vendasHojeExcluir.map(c => {
+          const total = calcularTotalComanda(c);
+          const itensAtivos = (c.comanda_itens || []).filter(i => i.status_cozinha !== "cancelado");
+          const resumoItens = itensAtivos.length > 0
+            ? itensAtivos.map(i => `${Number(i.quantidade || 1)}x ${i.nome_item}`).join(", ")
+            : "-";
+          const tags = [
+            ...(c.pagamentos || []).map(p => `<span class="badge badge-cinza" style="margin:2px;">${p.forma_pagamento}: ${formatarMoeda(p.valor_aplicado)}</span>`),
+            ...(c.vendas_prazo || []).map(vp => `<span class="badge badge-laranja" style="margin:2px;">À prazo (${vp.cliente_nome}): ${formatarMoeda(vp.valor_original)}</span>`)
+          ];
+          const resumoFormas = tags.length > 0 ? tags.join(" ") : `<span style="color:var(--muted);">-</span>`;
+
+          return `
+            <tr id="rowExcluirVenda_${c.id}" onclick="aoClicarLinhaExcluirVenda(event, ${c.id})" style="cursor:pointer;">
+              <td style="text-align:center;">
+                <input type="checkbox" class="chk-excluir-venda" value="${c.id}" onchange="atualizarContadorExcluirVendas()">
+              </td>
+              <td>${formatarHora(c.fechada_em)}</td>
+              <td><strong>${c.identificacao || "Comanda #" + c.id}</strong><br><small style="color:var(--muted);">#${c.id}</small></td>
+              <td style="max-width:210px;"><small>${resumoItens}</small></td>
+              <td><strong>${formatarMoeda(total)}</strong></td>
+              <td>${resumoFormas}</td>
+            </tr>
+          `;
+        }).join("");
+      }
+
+      atualizarContadorExcluirVendas();
+      document.getElementById("modalExcluirVendasDia").classList.add("aberto");
+    }
+
+    function fecharModalExcluirVendasDia() {
+      document.getElementById("senhaExcluirVendasDia").value = "";
+      document.getElementById("modalExcluirVendasDia").classList.remove("aberto");
+    }
+
+    function aoClicarLinhaExcluirVenda(event, id) {
+      if (event.target && event.target.tagName === "INPUT") return;
+      const chk = document.querySelector(`.chk-excluir-venda[value="${id}"]`);
+      if (chk) {
+        chk.checked = !chk.checked;
+        atualizarContadorExcluirVendas();
+      }
+    }
+
+    function alternarSelecionarTodasVendas(forcarEstado) {
+      const checks = Array.from(document.querySelectorAll(".chk-excluir-venda"));
+      if (checks.length === 0) return;
+
+      const todasMarcadas = checks.every(c => c.checked);
+      const novoEstado = typeof forcarEstado === "boolean" ? forcarEstado : !todasMarcadas;
+      checks.forEach(c => { c.checked = novoEstado; });
+      atualizarContadorExcluirVendas();
+    }
+
+    function atualizarContadorExcluirVendas() {
+      const checks = Array.from(document.querySelectorAll(".chk-excluir-venda"));
+      const marcados = checks.filter(c => c.checked);
+      const idsMarcados = new Set(marcados.map(c => Number(c.value)));
+
+      // Destaca visualmente as linhas selecionadas
+      checks.forEach(c => {
+        const row = document.getElementById(`rowExcluirVenda_${c.value}`);
+        if (row) row.classList.toggle("linha-excluir-selecionada", c.checked);
+      });
+
+      const somaSelecionada = vendasHojeExcluir
+        .filter(v => idsMarcados.has(Number(v.id)))
+        .reduce((acc, v) => acc + calcularTotalComanda(v), 0);
+
+      document.getElementById("contadorExcluirVendas").textContent =
+        `${marcados.length} de ${checks.length} venda(s) selecionada(s)` +
+        (marcados.length > 0 ? ` - Total: ${formatarMoeda(somaSelecionada)}` : "");
+
+      const todasMarcadas = checks.length > 0 && marcados.length === checks.length;
+      document.getElementById("chkMasterExcluirVendas").checked = todasMarcadas;
+      document.getElementById("btnToggleTodasVendas").textContent =
+        todasMarcadas ? "Desmarcar Todas" : "Selecionar Todas";
+    }
+
+    async function confirmarExclusaoVendasDia() {
+      const checksMarcados = Array.from(document.querySelectorAll(".chk-excluir-venda:checked"));
+      if (checksMarcados.length === 0) {
+        return alert("Selecione pelo menos uma venda de hoje para excluir.");
+      }
+
+      // Garante que apenas IDs carregados do dia atual sejam excluidos
+      const idsHojeValidos = new Set(vendasHojeExcluir.map(v => Number(v.id)));
+      const idsExcluir = checksMarcados
+        .map(c => Number(c.value))
+        .filter(id => idsHojeValidos.has(id));
+
+      if (idsExcluir.length === 0) {
+        return alert("Nenhuma venda válida do dia atual selecionada.");
+      }
+
+      const senhaDigitada = (document.getElementById("senhaExcluirVendasDia").value || "").trim();
+      const senhaEsperada = obterSenhaEspecialDoDia();
+
+      if (!senhaDigitada) {
+        document.getElementById("senhaExcluirVendasDia").focus();
+        return alert("Informe a senha especial de autorização para excluir.");
+      }
+
+      if (senhaDigitada !== senhaEsperada) {
+        document.getElementById("senhaExcluirVendasDia").value = "";
+        document.getElementById("senhaExcluirVendasDia").focus();
+        return alert("Senha especial incorreta! Exclusão cancelada.");
+      }
+
+      const ok = confirm(
+        `Confirma a exclusão permanente de ${idsExcluir.length} venda(s) do dia de hoje (${formatarDataBR(hojeISO())})?
+
+` +
+        "Esta ação apagará os itens e pagamentos dessas vendas e não poderá ser desfeita."
+      );
+      if (!ok) return;
+
+      // Remove os registros dependentes antes de apagar as comandas
+      const { error: errPag } = await db.from("pagamentos").delete().in("comanda_id", idsExcluir);
+      if (errPag) return alert("Erro ao excluir pagamentos: " + errPag.message);
+
+      const { error: errPrazo } = await db.from("vendas_prazo").delete().in("comanda_id", idsExcluir);
+      if (errPrazo && !String(errPrazo.message || "").includes("does not exist")) {
+        return alert("Erro ao excluir registros a prazo: " + errPrazo.message);
+      }
+
+      const { error: errItens } = await db.from("comanda_itens").delete().in("comanda_id", idsExcluir);
+      if (errItens) return alert("Erro ao excluir itens das vendas: " + errItens.message);
+
+      const { error: errCom } = await db.from("comandas").delete().in("id", idsExcluir);
+      if (errCom) return alert("Erro ao excluir comandas: " + errCom.message);
+
+      alert(`${idsExcluir.length} venda(s) de hoje excluída(s) com sucesso!`);
+      fecharModalExcluirVendasDia();
+      await carregarCaixa();
     }
 
     async function estornarPagamentoVenda(id) {
